@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pravaah content operations</title>
+<meta name="claude:search" content="A management dashboard for a content studio's daily publishing operations. Leaders see today's output against plan, a wall of published posts by date, the production pipeline, stage-by-stage efficiency, a team compliance scorecard and weekly or monthly reports. It reads like a clean newspaper-style business dashboard with property-coloured bars and post cards.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Spectral:wght@500;600&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="bar">
+    <a class="brand" href="#today"><b>Pravaah</b> <span>Content operations</span></a>
+    <div class="sync">
+      <span id="updated">Loading the Content Board…</span>
+      <button id="refresh" type="button">Refresh now</button>
+      <button id="signout" type="button" class="link" hidden>Sign out</button>
+    </div>
+  </div>
+  <nav class="tabs scroll" id="tabs">
+    <a href="#today">Today</a>
+    <a href="#wall">Content wall</a>
+    <a href="#pipeline">Pipeline</a>
+    <a href="#efficiency">Efficiency</a>
+    <a href="#compliance">Compliance</a>
+    <a href="#reports">Reports</a>
+  </nav>
+</header>
+<main id="main"><p class="loading">Loading the Content Board…</p></main>
+<div id="tip" role="tooltip" hidden></div>
+<footer class="foot">Data: SharePoint Content Board (Comms site). Times in IST. Hours are working hours, 10:00–19:00.</footer>
+<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3.28.1/lib/msal-browser.min.js"></script>
+<script src="config.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
