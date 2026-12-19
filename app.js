@@ -127,12 +127,12 @@ function vToday() {
   const att = attention(D);
   const days = Array.from({ length: 14 }, (_, n) => addDays(D, n - 13));
   const g = {}; DB.items.filter(i => i.stage === "Posted").forEach(i => { const k = dayKey(i.po); (g[k] ||= {})[i.prop] = (g[k][i.prop] || 0) + 1; });
-  const head = `${posted.length} ${posted.length === 1 ? "piece" : "pieces"} were published on ${dayLabel(D)}` + (waiting.length > 4 ? `; ${waiting.length} finished pieces are still waiting to be published` : "");
+  const head = `${posted.length} ${posted.length === 1 ? "piece" : "pieces"} were published on ${dayLabel(D)}`;
   return `<div class="head"><div><h1>${esc(head)}</h1><p class="sub">${planned.length} planned for the day · ${overdue.length} overdue · ${noLink.length} published pieces have no link</p></div>
     <div class="ctl"><label>Day<input type="date" id="dayPick" value="${D}" max="${today()}"></label></div></div>
   <div class="kpis">${kpi(posted.length, "Published on " + shortDay(D), posted.filter(i => !i.url).length ? `${posted.filter(i => !i.url).length} without link` : "All with links")}
     ${kpi(planned.length ? pct(onTime.length, planned.length) + "%" : "–", "On time", `${onTime.length} of ${planned.length} planned`)}
-    ${kpi(overdue.length, "Overdue now", "Past target, not posted", overdue.length > 10)}
+    ${kpi(overdue.length, "Overdue now", "Past target, not published", overdue.length > 10)}
     ${kpi(waiting.length, "Finished, not published", "At Production Completed", waiting.length > 10)}
     ${kpi(noLink.length, "Published without link", "All time", noLink.length > 10)}</div>
   <div class="props">${PROPS.map(p => { const pl = planned.filter(i => i.prop === p), po = posted.filter(i => i.prop === p), ot = onTime.filter(i => i.prop === p), op = DB.items.filter(i => i.prop === p && isOpen(i));
