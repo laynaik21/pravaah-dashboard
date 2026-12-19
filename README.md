@@ -18,3 +18,7 @@ The page reads the Board every time it opens, when **Refresh now** is pressed, a
 
 ## Files
 `index.html`, `styles.css`, `config.js`, `data.js` (sign-in and Graph reads), `app.js` (all views). No build step; Vercel serves the folder as it is.
+
+## Deploys
+
+Pushes to `main` deploy automatically to https://pravaah-dashboard-pravaah4.vercel.app via the Vercel GitHub integration.
