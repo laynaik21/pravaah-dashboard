@@ -38,8 +38,8 @@ const chipPct = v => { const [c, l] = status(v); return v == null ? '<span class
 
 // ---------- state ----------
 let DB = null;
-const S = { trendGrain: "week", effPerson: "", compPerson: "", day: null, wallMode: "day", wallDay: null, wallProp: "", wallPlat: "", wallFmt: "", wallQ: "", effRange: 30, compRange: 7, repMode: "week", repKey: null };
-try { Object.assign(S, JSON.parse(localStorage.getItem("pravaah-ui") || "{}"), { day: null, wallDay: null }); } catch (e) {}
+const S = { trendGrain: "week", effPerson: "", compPerson: "", day: null, wallMode: "day", wallDay: null, wallProp: "", wallPlat: "", wallFmt: "", wallQ: "", effRange: 30, compRange: 7, repMode: "week", repKey: null, repDay: null };
+try { Object.assign(S, JSON.parse(localStorage.getItem("pravaah-ui") || "{}"), { day: null, wallDay: null, repDay: null }); } catch (e) {}
 const save = () => { try { localStorage.setItem("pravaah-ui", JSON.stringify(S)); } catch (e) {} };
 const nowMs = () => DB.now.getTime();
 const today = () => keyOf(DB.now);
@@ -264,7 +264,45 @@ function stats(mode, key) {
   const created = DB.items.filter(i => i.stage !== "Dropped" && inR(dayKey(i.created)));
   return { a, b, posted, planned, onTime: pct(onTime.length, planned.length), p2p: median(posted.filter(i => !i.notLive && i.pp > 0).map(i => i.pp)), link: pct(posted.filter(i => i.url).length, posted.length), comp: avg(scoreSet(posted, created).map(x => x.v)) };
 }
+// ---------- daily report ----------
+const urlsOf = t => (t || "").match(/https?:\/\/[^\s,;]+/g) || [];
+const platName = u => /instagram\.com/i.test(u) ? "Instagram" : /facebook\.com|fb\.watch/i.test(u) ? "Facebook" : /(twitter|x)\.com/i.test(u) ? "X" : /youtu/i.test(u) ? "YouTube" : "Link";
+const igCode = u => ((u || "").match(/instagram\.com\/(?:[^/]+\/)?(?:p|reel|reels|tv)\/([A-Za-z0-9_-]+)/) || [])[1];
+function preview(i) {
+  const ig = urlsOf(i.link).map(igCode).find(Boolean);
+  const href = i.url || (window.PRAVAAH.live.site + "/Lists/Content%20Board/DispForm.aspx?ID=" + i.id);
+  const inner = ig ? `<iframe src="https://www.instagram.com/p/${ig}/embed/" loading="lazy" scrolling="no" title="${esc(i.title)}" tabindex="-1"></iframe>`
+    : `<span class="tt">${esc(i.title)}</span>`;
+  return `<a class="pv${ig ? " ig" : ""}" data-id="${i.id}" href="${esc(href)}" target="_blank" rel="noopener" style="--c:${pcol(i.prop)}">${inner}<span class="fmt">${esc(i.fmt)}</span></a>`;
+}
+function vDaily() {
+  const D = S.repDay || today();
+  const pub = DB.items.filter(i => i.stage === "Posted" && dayKey(i.po) === D).sort((a, b) => ms(a.po) - ms(b.po));
+  const planned = DB.items.filter(i => dayKey(i.target) === D && i.stage !== "Dropped");
+  const onTime = planned.filter(i => i.stage === "Posted" && dayKey(i.po) <= D);
+  const p2p = median(pub.filter(i => !i.notLive && i.pp > 0).map(i => i.pp));
+  const rows = pub.map(i => { const cal = i.created ? (ms(i.po) - ms(i.created)) / 36e5 : null, links = urlsOf(i.link);
+    return `<article class="drow">${preview(i)}
+      <div class="dmain"><h3>${esc(i.title)}</h3>
+        <p class="dmeta"><span><i class="pdot" style="--c:${pcol(i.prop)}"></i>${esc(i.prop)}</span><span>${esc(i.fmt)}</span><span>Published ${timeLabel(i.po)}</span><span>${esc(i.cid)}</span></p>
+        <dl class="who"><dt>Script</dt><dd>${esc(i.cw || "–")}</dd><dt>${makerWord(i)}</dt><dd>${esc(i.gd.join(", ") || "–")}</dd><dt>Plan to publish</dt><dd><b>${elapsed(cal)}</b>${!i.notLive && i.pp > 0 ? ` · ${hrs(i.pp)} working` : ""} <span class="muted">(planned ${i.created ? stamp(new Date(ms(i.created))) : "–"}, published ${stamp(new Date(ms(i.po)))})</span></dd>
+          <dt>Time by stage</dt><dd>${(() => { const st = [["Scripting", i.wh], ["Awaiting production", i.qh], ["Production", i.ph], ["Awaiting publishing", i.wa]].filter(x => x[1] > 0); return st.length ? `<span class="stg">${st.map(([l, v]) => `<span>${l} <b>${hrs(v)}</b></span>`).join("")}</span>` + (i.notLive ? ' <span class="muted">(stages updated in bulk, approximate)</span>' : "") : '<span class="muted">Stages not marked as they happened</span>'; })()}</dd></dl>
+        <p class="dlinks">${links.length ? links.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">Open on ${platName(u)} ↗</a>`).join("") : '<span class="miss">Post link missing</span>'}</p></div></article>`; }).join("");
+  return `<div class="head"><div><h1>Daily report · ${esc(dayLabel(D))}: ${pub.length} published</h1>
+    <p class="sub">${PROPS.map(p => `${esc(p)} ${pub.filter(i => i.prop === p).length}`).join(" · ")}. In the order each piece went live.</p></div>
+    <div class="ctl">${rangeSeg("repMode", S.repMode, [["day", "Daily"], ["week", "Weekly"], ["month", "Monthly"]])}
+    <label>Day<input type="date" id="repDay" value="${D}" max="${today()}"></label>
+    <button type="button" class="btn" id="print">Print or save PDF</button></div></div>
+  <div class="kpis">${kpi(pub.length, "Published")}
+    ${kpi(planned.length ? pct(onTime.length, planned.length) + "%" : "–", "On time", `${onTime.length} of ${planned.length} planned`)}
+    ${kpi(pub.length ? pub.filter(i => i.url).length + " of " + pub.length : "–", "With post link", pub.some(i => !i.url) ? "Some links missing" : "")}
+    ${kpi(hrs(p2p), "Typical plan to publish", "Working hours")}
+</div>
+  <section class="daily">${rows || '<p class="empty">Nothing was published on this day.</p>'}</section>`;
+}
+
 function vReports() {
+  if (S.repMode === "day") return vDaily();
   const list = periods(S.repMode);
   if (!list.includes(S.repKey)) S.repKey = list[0];
   const cur = stats(S.repMode, S.repKey), prev = stats(S.repMode, prevKey(S.repMode, S.repKey));
@@ -276,7 +314,7 @@ function vReports() {
   const contrib = (f) => sortedCounts(cur.posted.flatMap(f).filter(Boolean).reduce((m, k) => (m[k] = (m[k] || 0) + 1, m), {})).slice(0, 8);
   return `<div class="head"><div><h1>${esc(label)}: ${cur.posted.length} published${prev.posted.length ? (cur.posted.length === prev.posted.length ? ", level with the previous " + S.repMode : `, ${cur.posted.length > prev.posted.length ? "up" : "down"} from ${prev.posted.length}`) : ""}</h1>
     <p class="sub">${shortDay(cur.a)} to ${shortDay(cur.b)}, compared with the previous ${S.repMode}.</p></div>
-    <div class="ctl">${rangeSeg("repMode", S.repMode, [["week", "Weekly"], ["month", "Monthly"]])}
+    <div class="ctl">${rangeSeg("repMode", S.repMode, [["day", "Daily"], ["week", "Weekly"], ["month", "Monthly"]])}
     <label>${S.repMode === "week" ? "Week" : "Month"}<select id="repKey">${list.map(k => `<option value="${k}"${k === S.repKey ? " selected" : ""}>${S.repMode === "week" ? "Week of " + shortDay(k) : new Date(k + "-01T00:00:00Z").toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" })}</option>`).join("")}</select></label>
     <button type="button" class="btn" id="print">Print or save PDF</button></div></div>
   <div class="kpis">${kpi(cur.posted.length, "Published", delta(cur.posted.length, prev.posted.length))}
@@ -398,7 +436,7 @@ $("#signout").addEventListener("click", () => window.PravaahData.signOut());
 
 const main = $("#main");
 main.addEventListener("change", e => {
-  const t = e.target, map = { effPerson: "effPerson", compPerson: "compPerson", dayPick: "day", wallDay: "wallDay", wallProp: "wallProp", wallPlat: "wallPlat", wallFmt: "wallFmt", repKey: "repKey" };
+  const t = e.target, map = { effPerson: "effPerson", compPerson: "compPerson", dayPick: "day", wallDay: "wallDay", wallProp: "wallProp", wallPlat: "wallPlat", wallFmt: "wallFmt", repKey: "repKey", repDay: "repDay" };
   if (map[t.id]) { S[map[t.id]] = t.value; render(); }
 });
 main.addEventListener("input", e => { if (e.target.id === "wallQ") { S.wallQ = e.target.value; clearTimeout(main._q); main._q = setTimeout(() => { render(); const q = $("#wallQ"); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }, 300); } });
