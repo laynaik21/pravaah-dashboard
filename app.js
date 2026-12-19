@@ -127,7 +127,7 @@ function vToday() {
   const att = attention(D);
   const days = Array.from({ length: 14 }, (_, n) => addDays(D, n - 13));
   const g = {}; DB.items.filter(i => i.stage === "Posted").forEach(i => { const k = dayKey(i.po); (g[k] ||= {})[i.prop] = (g[k][i.prop] || 0) + 1; });
-  const head = `${posted.length} ${posted.length === 1 ? "piece" : "pieces"} were published on ${dayLabel(D)}`;
+  const head = `${posted.length} published on ${dayLabel(D)}`;
   return `<div class="head"><div><h1>${esc(head)}</h1><p class="sub">${planned.length} planned for the day · ${overdue.length} overdue · ${noLink.length} published pieces have no link</p></div>
     <div class="ctl"><label>Day<input type="date" id="dayPick" value="${D}" max="${today()}"></label></div></div>
   <div class="kpis">${kpi(posted.length, "Published on " + shortDay(D), posted.filter(i => !i.url).length ? `${posted.filter(i => !i.url).length} without link` : "All with links")}
