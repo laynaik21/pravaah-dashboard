@@ -102,3 +102,16 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 @media(max-width:600px){.kpi .n{font-size:32px}.row{grid-template-columns:90px 1fr 40px}}
 .link{min-height:44px;border:0;background:none;color:var(--accent);font-weight:600;cursor:pointer;padding:0 4px}
 .thumb.has-img .tt{display:none}.thumb.has-img{background:#111}
+
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px;margin-bottom:28px}
+.post .who{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;margin:2px 0}
+.post .who dt{color:var(--ink2);font-size:12px;text-transform:uppercase;letter-spacing:.04em;padding-top:1px}
+.post .who dd{margin:0;color:var(--ink)}
+.post .p2p{border-top:1px solid var(--line);padding-top:6px}
+.post .p2p b{color:#fbb250}
+.lc{width:100%;height:auto;display:block;margin-top:8px}
+.lc .gl{stroke:var(--line)}
+.lc .yl{fill:var(--ink2);font-size:12px;text-anchor:end}
+.lc .xl2{fill:var(--ink2);font-size:12px;text-anchor:middle}
+.legend span.dash::before{height:0;border-top:2px dashed var(--c);background:none;width:14px;border-radius:0;vertical-align:3px}
+@media print{.lc .gl{stroke:#ddd}}

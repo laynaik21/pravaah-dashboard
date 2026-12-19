@@ -21,14 +21,24 @@ const PCOL = { CE: "var(--p1)", ISNB: "var(--p2)", "CM and CMO": "var(--p3)", "A
 const pcol = p => PCOL[p] || "var(--ink2)";
 const OPEN = ["Planned", "Writing", "Writing Done", "In Production", "Production Done"];
 const isOpen = i => OPEN.includes(i.stage);
+// Formal stage names for leadership; the Board keeps its working names.
+const LABEL = { Planned: "Planned", Writing: "Scripting", "Writing Done": "Scripting Completed", "In Production": "In Production", "Production Done": "Production Completed", Posted: "Published", "On Hold": "On Hold", Dropped: "Cancelled" };
+const L = s => LABEL[s] || s;
+// Who made it depends on the format: video formats go to video editors, the rest to graphic designers.
+const VIDEO = ["Reel", "AI Reel", "Repackage", "OC Package"];
+const roleOf = i => (VIDEO.includes(i.fmt) ? "ve" : "gd");
+const ROLE = { w: "Writer", gd: "Graphic designer", ve: "Video editor" };
+const makerWord = i => (roleOf(i) === "ve" ? "Video edit" : "Design");
+const noMaker = i => (roleOf(i) === "ve" ? "No video editor" : "No designer");
+const elapsed = h => (h == null || isNaN(h) ? "–" : h < 24 ? hrs(h) : (h / 24).toFixed(1) + " days");
 const since = i => ({ Planned: i.created, Writing: i.ws, "Writing Done": i.wd, "In Production": i.ps, "Production Done": i.pd }[i.stage] || i.created);
-const owner = i => i.stage === "Production Done" ? "Property Lead (to post)" : (["Planned", "Writing"].includes(i.stage) ? i.cw : i.gd.join(", ")) || "";
+const owner = i => i.stage === "Production Done" ? "Property Lead (to publish)" : (["Planned", "Writing"].includes(i.stage) ? i.cw : i.gd.join(", ")) || "";
 const status = v => (v == null ? ["", "No data"] : v >= 90 ? ["s-good", "Good"] : v >= 70 ? ["s-warn", "Fair"] : v >= 50 ? ["s-serious", "Weak"] : ["s-bad", "Poor"]);
 const chipPct = v => { const [c, l] = status(v); return v == null ? '<span class="chip">–</span>' : `<span class="chip ${c}">${v}% · ${l}</span>`; };
 
 // ---------- state ----------
 let DB = null;
-const S = { day: null, wallMode: "day", wallDay: null, wallProp: "", wallPlat: "", wallFmt: "", wallQ: "", effRange: 30, compRange: 7, repMode: "week", repKey: null };
+const S = { trendGrain: "week", effPerson: "", compPerson: "", day: null, wallMode: "day", wallDay: null, wallProp: "", wallPlat: "", wallFmt: "", wallQ: "", effRange: 30, compRange: 7, repMode: "week", repKey: null };
 try { Object.assign(S, JSON.parse(localStorage.getItem("pravaah-ui") || "{}"), { day: null, wallDay: null }); } catch (e) {}
 const save = () => { try { localStorage.setItem("pravaah-ui", JSON.stringify(S)); } catch (e) {} };
 const nowMs = () => DB.now.getTime();
@@ -59,7 +69,7 @@ function stackCols(days, groups) { // days: keys, groups: key -> {prop: n}
   const step = days.length > 16 ? Math.ceil(days.length / 10) : 1;
   return `<div class="cols">${days.map(k => {
     const g = groups[k] || {}, tot = PROPS.reduce((s, p) => s + (g[p] || 0), 0);
-    const tip = `${dayLabel(k)}: ${tot} posted` + PROPS.filter(p => g[p]).map(p => ` · ${p} ${g[p]}`).join("");
+    const tip = `${dayLabel(k)}: ${tot} published` + PROPS.filter(p => g[p]).map(p => ` · ${p} ${g[p]}`).join("");
     return `<div class="col" data-tip="${esc(tip)}">${PROPS.filter(p => g[p]).map(p => `<i style="--c:${pcol(p)};height:${(100 * g[p]) / max}%"></i>`).join("")}</div>`;
   }).join("")}</div><div class="xl">${days.map((k, i) => `<span>${i % step ? "" : shortDay(k)}</span>`).join("")}</div>${legend()}`;
 }
@@ -78,10 +88,15 @@ const sortedCounts = o => Object.entries(o).sort((a, b) => b[1] - a[1]);
 function postCard(i) {
   const fmt = esc(i.fmt), plats = i.platforms.join(" · ") || "Platform unknown";
   const href = i.url || (window.PRAVAAH.live.site + "/Lists/Content%20Board/DispForm.aspx?ID=" + i.id);
+  const cal = i.po && i.created ? (ms(i.po) - ms(i.created)) / 36e5 : null;
+  const work = !i.notLive && i.pp > 0 ? hrs(i.pp) + " working" : "";
+  const parts = [["Scripting", i.wh], ["Awaiting production", i.qh], ["Production", i.ph], ["Awaiting publishing", i.wa]].filter(x => x[1] > 0).map(([l, v]) => l + " " + hrs(v)).join(" · ");
+  const tip = "Planned " + (i.created ? stamp(new Date(ms(i.created))) : "–") + " → Published " + (i.po ? stamp(new Date(ms(i.po))) : "–") + (parts ? " | " + parts : "") + (i.notLive ? " | Stages were updated in bulk, so stage hours are approximate" : "");
   return `<a class="post" data-id="${i.id}" href="${esc(href)}" target="_blank" rel="noopener">
     <div class="thumb" style="--c:${pcol(i.prop)}">${i.thumb ? `<img src="${esc(i.thumb)}" alt="" loading="lazy">` : ""}<span class="fmt">${fmt}</span><span class="tt">${esc(i.title)}</span></div>
     <div class="meta"><span><b>${esc(i.prop)}</b> · ${i.po ? timeLabel(i.po) : ""} · ${esc(plats)}</span>
-    <span>${esc(i.cw || "–")} · ${esc(i.gd.join(", ") || "–")}</span>
+    <dl class="who"><dt>Script</dt><dd>${esc(i.cw || "–")}</dd><dt>${makerWord(i)}</dt><dd>${esc(i.gd.join(", ") || "–")}</dd></dl>
+    <span class="p2p" data-tip="${esc(tip)}">Plan to publish <b>${elapsed(cal)}</b>${work ? ` · ${work}` : ""}</span>
     ${i.url ? '<span class="go">Open post ↗</span>' : '<span class="miss">Post link missing</span>'}</div></a>`;
 }
 
@@ -91,13 +106,13 @@ function attention(D) {
     const age = (now - ms(since(i))) / 36e5, t = dayKey(i.target);
     const why = [];
     if (t && t < D) why.push(["s-bad", "Overdue since " + shortDay(t)]);
-    if (age > 24 && i.stage !== "Planned") why.push(["s-serious", i.stage + " for " + ago(age)]);
-    if (!i.cw || !i.gd.length) why.push(["s-warn", !i.cw ? "No writer" : "No editor"]);
+    if (age > 24 && i.stage !== "Planned") why.push(["s-serious", L(i.stage) + " for " + ago(age)]);
+    if (!i.cw || !i.gd.length) why.push(["s-warn", !i.cw ? "No writer" : noMaker(i)]);
     return { i, age, why };
   }).filter(x => x.why.length).sort((a, b) => b.why.length - a.why.length || b.age - a.age);
 }
 const attnTable = list => `<div class="scroll"><table><thead><tr><th>Piece</th><th>Property</th><th>Stage</th><th>Owner now</th><th>Why</th></tr></thead><tbody>${
-  list.map(({ i, why }) => `<tr><td><a href="${esc(window.PRAVAAH.live.site)}/Lists/Content%20Board/DispForm.aspx?ID=${i.id}" target="_blank" rel="noopener">${esc(i.title)}</a><br><small>${esc(i.cid)}</small></td><td><i class="pdot" style="--c:${pcol(i.prop)}"></i>${esc(i.prop)}</td><td>${esc(i.stage)}</td><td>${esc(owner(i) || "–")}</td><td>${why.map(([c, l]) => `<span class="chip ${c}">${esc(l)}</span>`).join(" ")}</td></tr>`).join("")
+  list.map(({ i, why }) => `<tr><td><a href="${esc(window.PRAVAAH.live.site)}/Lists/Content%20Board/DispForm.aspx?ID=${i.id}" target="_blank" rel="noopener">${esc(i.title)}</a><br><small>${esc(i.cid)}</small></td><td><i class="pdot" style="--c:${pcol(i.prop)}"></i>${esc(i.prop)}</td><td>${esc(L(i.stage))}</td><td>${esc(owner(i) || "–")}</td><td>${why.map(([c, l]) => `<span class="chip ${c}">${esc(l)}</span>`).join(" ")}</td></tr>`).join("")
 }</tbody></table></div>`;
 
 // ---------- views ----------
@@ -112,20 +127,20 @@ function vToday() {
   const att = attention(D);
   const days = Array.from({ length: 14 }, (_, n) => addDays(D, n - 13));
   const g = {}; DB.items.filter(i => i.stage === "Posted").forEach(i => { const k = dayKey(i.po); (g[k] ||= {})[i.prop] = (g[k][i.prop] || 0) + 1; });
-  const head = `${posted.length} ${posted.length === 1 ? "piece" : "pieces"} went live on ${dayLabel(D)}` + (waiting.length > 4 ? `; ${waiting.length} finished pieces are still waiting to be posted` : "");
-  return `<div class="head"><div><h1>${esc(head)}</h1><p class="sub">${planned.length} planned for the day · ${overdue.length} overdue · ${noLink.length} posted pieces have no link</p></div>
+  const head = `${posted.length} ${posted.length === 1 ? "piece" : "pieces"} were published on ${dayLabel(D)}` + (waiting.length > 4 ? `; ${waiting.length} finished pieces are still waiting to be published` : "");
+  return `<div class="head"><div><h1>${esc(head)}</h1><p class="sub">${planned.length} planned for the day · ${overdue.length} overdue · ${noLink.length} published pieces have no link</p></div>
     <div class="ctl"><label>Day<input type="date" id="dayPick" value="${D}" max="${today()}"></label></div></div>
-  <div class="kpis">${kpi(posted.length, "Posted on " + shortDay(D), posted.filter(i => !i.url).length ? `${posted.filter(i => !i.url).length} without link` : "All with links")}
+  <div class="kpis">${kpi(posted.length, "Published on " + shortDay(D), posted.filter(i => !i.url).length ? `${posted.filter(i => !i.url).length} without link` : "All with links")}
     ${kpi(planned.length ? pct(onTime.length, planned.length) + "%" : "–", "On time", `${onTime.length} of ${planned.length} planned`)}
     ${kpi(overdue.length, "Overdue now", "Past target, not posted", overdue.length > 10)}
-    ${kpi(waiting.length, "Finished, not posted", "At Production Done", waiting.length > 10)}
-    ${kpi(noLink.length, "Posted without link", "All time", noLink.length > 10)}</div>
+    ${kpi(waiting.length, "Finished, not published", "At Production Completed", waiting.length > 10)}
+    ${kpi(noLink.length, "Published without link", "All time", noLink.length > 10)}</div>
   <div class="props">${PROPS.map(p => { const pl = planned.filter(i => i.prop === p), po = posted.filter(i => i.prop === p), ot = onTime.filter(i => i.prop === p), op = DB.items.filter(i => i.prop === p && isOpen(i));
-    return `<div class="prop" style="--c:${pcol(p)}"><h3>${esc(p)}</h3><div class="n">${po.length} <small>posted</small></div>
+    return `<div class="prop" style="--c:${pcol(p)}"><h3>${esc(p)}</h3><div class="n">${po.length} <small>published</small></div>
       <div class="meter"><i style="width:${pl.length ? (100 * ot.length) / pl.length : 0}%"></i></div>
       <div class="note">${ot.length} of ${pl.length} planned delivered on time · ${op.length} in pipeline · ${op.filter(i => dayKey(i.target) < D).length} overdue</div></div>`; }).join("")}</div>
-  <div class="grid2"><section class="card"><h2>Posted per day, last 14 days</h2>${stackCols(days, g)}</section>
-    <section class="card"><h2>Posted on ${esc(shortDay(D))}</h2>${posted.length ? `<div class="wall" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">${posted.slice(0, 6).map(postCard).join("")}</div>${posted.length > 6 ? `<p class="note"><a href="#wall">See all ${posted.length} on the content wall</a></p>` : ""}` : '<p class="empty">Nothing marked Posted on this day yet.</p>'}</section></div>
+  <div class="grid2"><section class="card"><h2>Published per day, last 14 days</h2>${stackCols(days, g)}</section>
+    <section class="card"><h2>Published on ${esc(shortDay(D))}</h2>${posted.length ? `<div class="wall" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">${posted.slice(0, 6).map(postCard).join("")}</div>${posted.length > 6 ? `<p class="note"><a href="#wall">See all ${posted.length} on the content wall</a></p>` : ""}` : '<p class="empty">Nothing marked Published on this day yet.</p>'}</section></div>
   <section><h2>Needs attention (${att.length})</h2><p class="sub" style="margin:-6px 0 12px">Overdue, stuck more than 24 hours in a stage, or missing an owner. Worst first.</p>${att.length ? attnTable(att.slice(0, 15)) : '<p class="empty">Nothing needs attention.</p>'}${att.length > 15 ? `<p class="note">Showing 15 of ${att.length}. The full list is on the Pipeline page.</p>` : ""}</section>`;
 }
 
@@ -155,19 +170,21 @@ function vWall() {
 function vPipeline() {
   const open = DB.items.filter(isOpen), now = nowMs();
   const att = attention(today());
-  const stageRows = OPEN.map(s => ({ label: s, parts: countBy(open.filter(i => i.stage === s), i => i.prop) }));
+  const stageRows = OPEN.map(s => ({ label: L(s), parts: countBy(open.filter(i => i.stage === s), i => i.prop) }));
   const buckets = [["< 1 day", 0, 24], ["1–2 days", 24, 48], ["2–4 days", 48, 96], ["> 4 days", 96, 1e9]];
   const writers = sortedCounts(countBy(open.filter(i => ["Planned", "Writing"].includes(i.stage)), i => i.cw || "No writer"));
-  const editors = sortedCounts(open.filter(i => ["Writing Done", "In Production"].includes(i.stage)).flatMap(i => i.gd.length ? i.gd : ["No editor"]).reduce((m, k) => (m[k] = (m[k] || 0) + 1, m), {}));
+  const queue = r => sortedCounts(open.filter(i => ["Writing Done", "In Production"].includes(i.stage) && roleOf(i) === r).flatMap(i => i.gd.length ? i.gd : [noMaker(i)]).reduce((m, k) => (m[k] = (m[k] || 0) + 1, m), {}));
+  const gdq = queue("gd"), veq = queue("ve");
   const big = OPEN.reduce((a, s) => (open.filter(i => i.stage === s).length > open.filter(i => i.stage === a).length ? s : a), OPEN[0]);
-  return `<div class="head"><div><h1>${open.length} pieces in the pipeline; ${open.filter(i => i.stage === big).length} sit at ${esc(big)}</h1>
-    <p class="sub">Everything not yet posted, dropped or on hold, as of ${stamp(DB.now)}.</p></div></div>
+  return `<div class="head"><div><h1>${open.length} pieces in the pipeline; ${open.filter(i => i.stage === big).length} sit at ${esc(L(big))}</h1>
+    <p class="sub">Everything not yet published, cancelled or on hold, as of ${stamp(DB.now)}.</p></div></div>
   <div class="grid2"><section class="card"><h2>Where the work is</h2>${stackedRows(stageRows)}${legend()}</section>
   <section class="card"><h2>How long it has been in its stage</h2><div class="scroll"><table><thead><tr><th>Stage</th>${buckets.map(b => `<th class="num">${b[0]}</th>`).join("")}</tr></thead><tbody>${
-    OPEN.map(s => `<tr><td>${s}</td>${buckets.map(([, lo, hi]) => { const n = open.filter(i => i.stage === s).filter(i => { const a = (now - ms(since(i))) / 36e5; return a >= lo && a < hi; }).length; return `<td class="num"${n && lo >= 48 ? ' style="color:var(--bad);font-weight:700"' : ""}>${n || "–"}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div>
+    OPEN.map(s => `<tr><td>${esc(L(s))}</td>${buckets.map(([, lo, hi]) => { const n = open.filter(i => i.stage === s).filter(i => { const a = (now - ms(since(i))) / 36e5; return a >= lo && a < hi; }).length; return `<td class="num"${n && lo >= 48 ? ' style="color:var(--bad);font-weight:700"' : ""}>${n || "–"}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div>
     <p class="note">Red: more than two days in the same stage.</p></section></div>
-  <div class="grid2"><section class="card"><h2>Writers: pieces to write</h2>${writers.length ? bars(writers.map(([k, v]) => ({ label: k, value: v }))) : '<p class="empty">No open writing.</p>'}</section>
-  <section class="card"><h2>Editors: pieces to produce</h2>${editors.length ? bars(editors.map(([k, v]) => ({ label: k, value: v }))) : '<p class="empty">No open production.</p>'}</section></div>
+  <div class="grid3"><section class="card"><h2>Writers: pieces to script</h2>${writers.length ? bars(writers.map(([k, v]) => ({ label: k, value: v }))) : '<p class="empty">No open scripting.</p>'}</section>
+  <section class="card"><h2>Graphic designers: pieces to design</h2>${gdq.length ? bars(gdq.map(([k, v]) => ({ label: k, value: v }))) : '<p class="empty">No open design work.</p>'}<p class="note">Image cards, carousels and other static formats.</p></section>
+  <section class="card"><h2>Video editors: pieces to edit</h2>${veq.length ? bars(veq.map(([k, v]) => ({ label: k, value: v }))) : '<p class="empty">No open video work.</p>'}<p class="note">Reels, AI reels, repackages and OC packages.</p></section></div>
   <section><h2>Needs attention (${att.length})</h2>${att.length ? attnTable(att) : '<p class="empty">Nothing needs attention.</p>'}</section>`;
 }
 
@@ -177,28 +194,29 @@ const rangeSeg = (id, val, opts) => `<div class="seg" id="${id}">${opts.map(([v,
 function vEfficiency() {
   const P = postedIn(S.effRange), clean = P.filter(i => !i.notLive);
   const m = { wh: median(clean.filter(i => i.wh > 0).map(i => i.wh)), qh: median(clean.filter(i => i.qh > 0).map(i => i.qh)), ph: median(clean.filter(i => i.ph > 0).map(i => i.ph)), wa: median(clean.filter(i => i.wa > 0).map(i => i.wa)), pp: median(clean.filter(i => i.pp > 0).map(i => i.pp)) };
-  const seg = [["Writing", m.wh, "var(--p1)"], ["Waiting for production", m.qh, "var(--ink2)"], ["Production", m.ph, "var(--p3)"], ["Waiting to post", m.wa, "var(--p2)"]].filter(x => x[1]);
+  const seg = [["Scripting", m.wh, "var(--p1)"], ["Awaiting production", m.qh, "var(--ink2)"], ["Production", m.ph, "var(--p3)"], ["Awaiting publishing", m.wa, "var(--p2)"]].filter(x => x[1]);
   const tot = seg.reduce((s, x) => s + x[1], 0) || 1;
   const worst = seg.slice().sort((a, b) => b[1] - a[1])[0];
   const fmts = sortedCounts(countBy(clean, i => i.fmt));
-  const people = (key, val) => { const g = {}; clean.forEach(i => (key === "gd" ? i.gd : [i.cw]).filter(Boolean).forEach(n => { if (i[val] > 0) (g[n] ||= []).push(i[val]); })); return Object.entries(g).map(([n, a]) => [n, a.length, median(a)]).sort((a, b) => b[1] - a[1]); };
+  const people = (key, val, r) => { const g = {}; clean.filter(i => !r || roleOf(i) === r).forEach(i => (key === "gd" ? i.gd : [i.cw]).filter(Boolean).forEach(n => { if (i[val] > 0) (g[n] ||= []).push(i[val]); })); return Object.entries(g).map(([n, a]) => [n, a.length, median(a)]).sort((a, b) => b[1] - a[1]); };
+  const ptable = (title, col, rows) => `<table style="margin-top:16px"><thead><tr><th>${title}</th><th class="num">Pieces</th><th class="num">${col}</th></tr></thead><tbody>${rows.length ? rows.map(([n, c, v]) => `<tr><td>${esc(n)}</td><td class="num">${c}</td><td class="num">${hrs(v)}</td></tr>`).join("") : '<tr><td colspan="3" class="empty">No marked pieces yet.</td></tr>'}</tbody></table>`;
   const covered = clean.filter(i => i.ph > 0 || i.wh > 0).length;
   return `<div class="head"><div><h1>${worst ? `${esc(worst[0])} is the biggest delay: a typical piece spends ${hrs(worst[1])} there` : "Not enough marked stages yet"}</h1>
-    <p class="sub">Median working hours per stage, pieces posted ${S.effRange ? "in the last " + S.effRange + " days" : "since the start"}. A typical piece takes ${hrs(m.pp)} from the start of its day to posting.</p></div>
+    <p class="sub">Median working hours per stage, pieces published ${S.effRange ? "in the last " + S.effRange + " days" : "since the start"}. A typical piece takes ${hrs(m.pp)} from plan to publishing.</p></div>
     <div class="ctl">${rangeSeg("effRange", S.effRange, [[7, "7 days"], [30, "30 days"], [0, "All"]])}</div></div>
   <section class="card" style="margin-bottom:28px"><h2>A typical piece, stage by stage</h2>
     <div class="timeline">${seg.map(([l, v, c]) => `<div style="background:${c};width:${(100 * v) / tot}%" data-tip="${esc(l + ": " + hrs(v))}">${(100 * v) / tot > 18 ? esc(l) + " · " + hrs(v) : ""}</div>`).join("")}</div><div class="legend">${seg.map(([l, v, c]) => `<span style="--c:${c}">${esc(l)}: <b>${hrs(v)}</b></span>`).join("")}</div>
-    <p class="note">Based on ${covered} of ${P.length} posted pieces where stages were marked as they happened. Bulk-updated pieces are left out.</p></section>
-  <div class="grid2"><section class="card"><h2>By format</h2><div class="scroll"><table><thead><tr><th>Format</th><th class="num">Posts</th><th class="num">Writing</th><th class="num">Production</th><th class="num">Wait to post</th><th class="num">Start to post</th></tr></thead><tbody>${
+    <p class="note">Based on ${covered} of ${P.length} published pieces where stages were marked as they happened. Bulk-updated pieces are left out.</p></section>
+  <div class="grid2"><section class="card"><h2>By format</h2><div class="scroll"><table><thead><tr><th>Format</th><th class="num">Posts</th><th class="num">Scripting</th><th class="num">Production</th><th class="num">Awaiting publishing</th><th class="num">Plan to publish</th></tr></thead><tbody>${
     fmts.map(([f, n]) => { const a = clean.filter(i => i.fmt === f), md = k => hrs(median(a.filter(i => i[k] > 0).map(i => i[k]))); return `<tr><td>${esc(f)}</td><td class="num">${n}</td><td class="num">${md("wh")}</td><td class="num">${md("ph")}</td><td class="num">${md("wa")}</td><td class="num">${md("pp")}</td></tr>`; }).join("")}</tbody></table></div></section>
-  <section class="card"><h2>People</h2><div class="scroll"><table><thead><tr><th>Writer</th><th class="num">Pieces</th><th class="num">Median writing</th></tr></thead><tbody>${people("cw", "wh").map(([n, c, v]) => `<tr><td>${esc(n)}</td><td class="num">${c}</td><td class="num">${hrs(v)}</td></tr>`).join("")}</tbody></table>
-    <table style="margin-top:16px"><thead><tr><th>Editor</th><th class="num">Pieces</th><th class="num">Median production</th></tr></thead><tbody>${people("gd", "ph").map(([n, c, v]) => `<tr><td>${esc(n)}</td><td class="num">${c}</td><td class="num">${hrs(v)}</td></tr>`).join("")}</tbody></table></div>
-    <p class="note">Hours show capacity and flow, not effort. A reel naturally takes longer than an image card.</p></section></div>`;
+  <section class="card"><h2>People</h2><div class="scroll">${ptable("Writer", "Median scripting", people("cw", "wh"))}${ptable("Graphic designer", "Median production", people("gd", "ph", "gd"))}${ptable("Video editor", "Median production", people("gd", "ph", "ve"))}</div>
+    <p class="note">Designers and video editors are compared only with their own group, because a reel naturally takes longer than an image card. Hours show flow, not effort.</p></section></div>
+  ${effTrend()}`;
 }
 
 const COMP = [
   ["Post link pasted", "posted", i => !!i.url],
-  ["Production Done marked", "posted", i => !!i.pd],
+  ["Production Completed marked", "posted", i => !!i.pd],
   ["Updated as it happened", "posted", i => !i.notLive],
   ["Planned at huddle or earlier", "created", i => i.plan && i.plan !== "Added during day"],
   ["Script in team storage", "created", i => i.script === "T", i => !!i.script],
@@ -216,16 +234,17 @@ function vCompliance() {
   const all = scoreSet(posted, created), score = avg(all.map(x => x.v));
   const byProp = PROPS.map(p => ({ p, s: scoreSet(posted.filter(i => i.prop === p), created.filter(i => i.prop === p)) }));
   const writers = [...new Set(created.map(i => i.cw).filter(Boolean))].map(n => { const a = created.filter(i => i.cw === n), past = a.filter(i => i.stage !== "Planned"); return [n, a.length, pct(past.filter(i => i.ws || i.wd).length, past.length), pct(a.filter(i => i.script === "T").length, a.filter(i => i.script).length)]; }).sort((a, b) => b[1] - a[1]);
-  const editors = [...new Set(created.flatMap(i => i.gd))].map(n => { const a = created.filter(i => i.gd.includes(n)), done = a.filter(i => ["Production Done", "Posted"].includes(i.stage)); return [n, a.length, pct(done.filter(i => i.ps).length, done.length), pct(a.filter(i => i.stage === "Posted").filter(i => i.pd).length, a.filter(i => i.stage === "Posted").length)]; }).sort((a, b) => b[1] - a[1]);
+  const makers = r => [...new Set(created.filter(i => roleOf(i) === r).flatMap(i => i.gd))].map(n => { const a = created.filter(i => roleOf(i) === r && i.gd.includes(n)), done = a.filter(i => ["Production Done", "Posted"].includes(i.stage)); return [n, a.length, pct(done.filter(i => i.ps).length, done.length), pct(a.filter(i => i.stage === "Posted").filter(i => i.pd).length, a.filter(i => i.stage === "Posted").length)]; }).sort((a, b) => b[1] - a[1]);
   const worst = all.filter(x => x.v != null).sort((a, b) => a.v - b.v)[0];
   return `<div class="head"><div><h1>Board discipline is ${status(score)[1].toLowerCase()} at ${score ?? "–"}%${worst ? `; weakest habit: ${esc(worst.l.toLowerCase())} (${worst.v}%)` : ""}</h1>
-    <p class="sub">${posted.length} pieces posted and ${created.length} planned in the last ${S.compRange} days. Good is 90% and above.</p></div>
+    <p class="sub">${posted.length} pieces published and ${created.length} planned in the last ${S.compRange} days. Good is 90% and above.</p></div>
     <div class="ctl">${rangeSeg("compRange", S.compRange, [[7, "7 days"], [30, "30 days"]])}</div></div>
   <div class="kpis">${all.map(x => kpi(x.v == null ? "–" : x.v + "%", esc(x.l), status(x.v)[1] + ` · ${x.n} pieces`, x.v != null && x.v < 50)).join("")}</div>
   <section class="card" style="margin-bottom:28px"><h2>By property</h2><div class="scroll"><table><thead><tr><th>Property</th><th>Score</th>${COMP.map(c => `<th>${esc(c[0])}</th>`).join("")}</tr></thead><tbody>${
     byProp.map(({ p, s }) => `<tr><td><i class="pdot" style="--c:${pcol(p)}"></i>${esc(p)}</td><td>${chipPct(avg(s.map(x => x.v)))}</td>${s.map(x => `<td>${chipPct(x.v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></section>
-  <div class="grid2"><section class="card"><h2>Writers</h2><div class="scroll"><table><thead><tr><th>Name</th><th class="num">Pieces</th><th>Writing stage marked</th><th>Script in team storage</th></tr></thead><tbody>${writers.map(([n, c, a, b]) => `<tr><td>${esc(n)}</td><td class="num">${c}</td><td>${chipPct(a)}</td><td>${chipPct(b)}</td></tr>`).join("")}</tbody></table></div></section>
-  <section class="card"><h2>Editors</h2><div class="scroll"><table><thead><tr><th>Name</th><th class="num">Pieces</th><th>In Production marked</th><th>Production Done marked</th></tr></thead><tbody>${editors.map(([n, c, a, b]) => `<tr><td>${esc(n)}</td><td class="num">${c}</td><td>${chipPct(a)}</td><td>${chipPct(b)}</td></tr>`).join("")}</tbody></table></div></section></div>`;
+  <div class="grid2"><section class="card"><h2>Writers</h2><div class="scroll"><table><thead><tr><th>Name</th><th class="num">Pieces</th><th>Scripting marked</th><th>Script in team storage</th></tr></thead><tbody>${writers.map(([n, c, a, b]) => `<tr><td>${esc(n)}</td><td class="num">${c}</td><td>${chipPct(a)}</td><td>${chipPct(b)}</td></tr>`).join("")}</tbody></table></div></section>
+  ${["gd", "ve"].map(r => `<section class="card"><h2>${r === "gd" ? "Graphic designers" : "Video editors"}</h2><div class="scroll"><table><thead><tr><th>Name</th><th class="num">Pieces</th><th>In Production marked</th><th>Production Completed marked</th></tr></thead><tbody>${makers(r).map(([n, c, a, b]) => `<tr><td>${esc(n)}</td><td class="num">${c}</td><td>${chipPct(a)}</td><td>${chipPct(b)}</td></tr>`).join("") || '<tr><td colspan="4" class="empty">No pieces in this period.</td></tr>'}</tbody></table></div></section>`).join("")}</div>
+  ${compTrend()}`;
 }
 
 function periods(mode) {
@@ -255,23 +274,100 @@ function vReports() {
   const cnt = f => sortedCounts(countBy(cur.posted, f));
   const top = arr => arr.slice(0, 8).map(([k, v]) => ({ label: k, value: v }));
   const contrib = (f) => sortedCounts(cur.posted.flatMap(f).filter(Boolean).reduce((m, k) => (m[k] = (m[k] || 0) + 1, m), {})).slice(0, 8);
-  return `<div class="head"><div><h1>${esc(label)}: ${cur.posted.length} posts${prev.posted.length ? (cur.posted.length === prev.posted.length ? ", level with the previous " + S.repMode : `, ${cur.posted.length > prev.posted.length ? "up" : "down"} from ${prev.posted.length}`) : ""}</h1>
+  return `<div class="head"><div><h1>${esc(label)}: ${cur.posted.length} published${prev.posted.length ? (cur.posted.length === prev.posted.length ? ", level with the previous " + S.repMode : `, ${cur.posted.length > prev.posted.length ? "up" : "down"} from ${prev.posted.length}`) : ""}</h1>
     <p class="sub">${shortDay(cur.a)} to ${shortDay(cur.b)}, compared with the previous ${S.repMode}.</p></div>
     <div class="ctl">${rangeSeg("repMode", S.repMode, [["week", "Weekly"], ["month", "Monthly"]])}
     <label>${S.repMode === "week" ? "Week" : "Month"}<select id="repKey">${list.map(k => `<option value="${k}"${k === S.repKey ? " selected" : ""}>${S.repMode === "week" ? "Week of " + shortDay(k) : new Date(k + "-01T00:00:00Z").toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" })}</option>`).join("")}</select></label>
     <button type="button" class="btn" id="print">Print or save PDF</button></div></div>
-  <div class="kpis">${kpi(cur.posted.length, "Posts", delta(cur.posted.length, prev.posted.length))}
+  <div class="kpis">${kpi(cur.posted.length, "Published", delta(cur.posted.length, prev.posted.length))}
     ${kpi(cur.onTime == null ? "–" : cur.onTime + "%", "On time", delta(cur.onTime, prev.onTime, "up", " pts"))}
-    ${kpi(hrs(cur.p2p), "Typical start to post", delta(cur.p2p, prev.p2p, "down", " h"))}
-    ${kpi(cur.link == null ? "–" : cur.link + "%", "Posts with link", delta(cur.link, prev.link, "up", " pts"))}
+    ${kpi(hrs(cur.p2p), "Typical plan to publish", delta(cur.p2p, prev.p2p, "down", " h"))}
+    ${kpi(cur.link == null ? "–" : cur.link + "%", "Published with link", delta(cur.link, prev.link, "up", " pts"))}
     ${kpi(cur.comp == null ? "–" : cur.comp + "%", "Board discipline", delta(cur.comp, prev.comp, "up", " pts"))}</div>
-  <section class="card" style="margin-bottom:28px"><h2>Posts per day</h2>${stackCols(days, g)}</section>
+  <section class="card" style="margin-bottom:28px"><h2>Published per day</h2>${stackCols(days, g)}</section>
   <div class="grid2"><section class="card"><h2>By property</h2>${bars(PROPS.map(p => { const n = cur.posted.filter(i => i.prop === p).length, o = prev.posted.filter(i => i.prop === p).length; return { label: p, value: n, c: pcol(p), dot: true, text: n, tip: `${p}: ${n} (previous ${o})` }; }))}<p class="note">Hover a bar for the previous ${S.repMode}.</p></section>
   <section class="card"><h2>By format</h2>${bars(top(cnt(i => i.fmt)))}</section>
   <section class="card"><h2>By category</h2>${bars(top(cnt(i => i.cat || "Not set")))}</section>
-  <section class="card"><h2>Narratives covered</h2>${cnt(i => i.narrative).length ? bars(top(cnt(i => i.narrative))) : '<p class="empty">No narratives were tagged on posted pieces.</p>'}</section>
-  <section class="card"><h2>Writers, posts delivered</h2>${bars(contrib(i => [i.cw]).map(([k, v]) => ({ label: k, value: v })))}</section>
-  <section class="card"><h2>Editors, posts delivered</h2>${bars(contrib(i => i.gd).map(([k, v]) => ({ label: k, value: v })))}</section></div>`;
+  <section class="card"><h2>Narratives covered</h2>${cnt(i => i.narrative).length ? bars(top(cnt(i => i.narrative))) : '<p class="empty">No narratives were tagged on published pieces.</p>'}</section>
+  <section class="card"><h2>Writers, pieces published</h2>${bars(contrib(i => [i.cw]).map(([k, v]) => ({ label: k, value: v })))}</section>
+  <section class="card"><h2>Graphic designers, pieces published</h2>${bars(contrib(i => roleOf(i) === "gd" ? i.gd : []).map(([k, v]) => ({ label: k, value: v })))}</section>
+  <section class="card"><h2>Video editors, pieces published</h2>${bars(contrib(i => roleOf(i) === "ve" ? i.gd : []).map(([k, v]) => ({ label: k, value: v })))}</section></div>`;
+}
+
+
+// ---------- trends ----------
+function trendBuckets() {
+  const D = today(), dated = DB.items.map(i => dayKey(i.po) || dayKey(i.created)).filter(Boolean).sort(), first = dated[0] || D;
+  if (S.trendGrain === "day") { const start = [addDays(D, -20), first].sort()[1]; const out = []; for (let k = start; k <= D; k = addDays(k, 1)) out.push({ label: shortDay(k), a: k, b: k }); return out; }
+  const start = [addDays(weekStart(D), -49), weekStart(first)].sort()[1]; const out = [];
+  for (let k = start; k <= D; k = addDays(k, 7)) out.push({ label: shortDay(k), a: k, b: addDays(k, 6) });
+  return out;
+}
+const inB = (k, b) => k && k >= b.a && k <= b.b;
+
+function lineChart(B, series, unit, fixedMax) { // series: [{name, c, values, dash}]
+  const W = 720, H = 240, l = 46, r = 34, t = 14, bt = 30, iw = W - l - r, ih = H - t - bt;
+  const all = series.flatMap(x => x.values).filter(v => v != null);
+  if (!all.length) return '<p class="empty">Not enough marked pieces in this range yet.</p>';
+  const raw = fixedMax || Math.max(...all) * 1.15 || 1, stepv = fixedMax ? 25 : [1, 2, 5, 10, 20, 50, 100].find(s => raw / s <= 5) || 100, max = fixedMax || Math.ceil(raw / stepv) * stepv;
+  const x = n => l + (B.length < 2 ? iw / 2 : (n * iw) / (B.length - 1)), y = v => t + ih - (v / max) * ih;
+  let g = "";
+  for (let v = 0; v <= max + 1e-9; v += stepv) g += `<line x1="${l}" x2="${W - r}" y1="${y(v)}" y2="${y(v)}" class="gl"/><text x="${l - 8}" y="${y(v) + 4}" class="yl">${v}${unit === "%" ? "%" : ""}</text>`;
+  const every = Math.ceil(B.length / 8);
+  B.forEach((b, n) => { if (n % every === 0 || n === B.length - 1) g += `<text x="${x(n)}" y="${H - 8}" class="xl2">${esc(b.label)}</text>`; });
+  series.forEach(s => {
+    let d = "", pen = false;
+    s.values.forEach((v, n) => { if (v == null) { pen = false; return; } d += (pen ? "L" : "M") + x(n).toFixed(1) + " " + y(v).toFixed(1); pen = true; });
+    g += `<path d="${d}" fill="none" stroke="${s.c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"${s.dash ? ' stroke-dasharray="6 5"' : ""}/>`;
+    s.values.forEach((v, n) => { if (v == null) return; const tip = `${s.name}, ${S.trendGrain === "week" ? "week of " : ""}${B[n].label}: ${unit === "%" ? v + "%" : hrs(v)}`;
+      g += `<circle cx="${x(n)}" cy="${y(v)}" r="${s.dash ? 3 : 4}" fill="${s.c}" stroke="var(--panel)" stroke-width="2"/><circle cx="${x(n)}" cy="${y(v)}" r="12" fill="transparent" data-tip="${esc(tip)}"/>`; });
+  });
+  return `<svg class="lc" viewBox="0 0 ${W} ${H}" role="img" aria-label="Trend chart">${g}</svg><div class="legend">${series.map(s => `<span class="${s.dash ? "dash" : ""}" style="--c:${s.c}">${esc(s.name)}</span>`).join("")}</div>`;
+}
+
+function personOptions(cur) {
+  const w = new Set(), gd = new Set(), ve = new Set();
+  DB.items.forEach(i => { if (i.cw) w.add(i.cw); i.gd.forEach(n => (roleOf(i) === "ve" ? ve : gd).add(n)); });
+  const grp = (label, pre, set) => set.size ? `<optgroup label="${label}">${[...set].sort().map(n => `<option value="${pre}:${esc(n)}"${cur === pre + ":" + n ? " selected" : ""}>${esc(n)}</option>`).join("")}</optgroup>` : "";
+  return `<option value="">Whole team</option>${grp("Writers", "w", w)}${grp("Graphic designers", "gd", gd)}${grp("Video editors", "ve", ve)}`;
+}
+const splitPerson = v => { const k = v.indexOf(":"); return k < 0 ? [null, null] : [v.slice(0, k), v.slice(k + 1)]; };
+const trendCtl = (id, cur) => `<div class="ctl">${rangeSeg("trendGrain", S.trendGrain, [["week", "By week"], ["day", "By day"]])}<label>Person<select id="${id}">${personOptions(cur)}</select></label></div>`;
+
+function effTrend() {
+  const B = trendBuckets(), clean = DB.items.filter(i => i.stage === "Posted" && !i.notLive);
+  const med = (f, k) => B.map(b => median(clean.filter(i => inB(dayKey(i.po), b) && f(i) && i[k] > 0).map(i => i[k])));
+  const [r, n] = splitPerson(S.effPerson);
+  let series, note;
+  if (!r) {
+    series = [{ name: "Scripting", c: "var(--p1)", values: med(() => true, "wh") }, { name: "Production", c: "var(--p3)", values: med(() => true, "ph") }, { name: "Awaiting publishing", c: "var(--p2)", values: med(() => true, "wa") }, { name: "Plan to publish", c: "var(--p4)", values: med(() => true, "pp") }];
+    note = "Median working hours of pieces published in each period. Lower is faster.";
+  } else {
+    const k = r === "w" ? "wh" : "ph", stage = r === "w" ? "scripting" : "production";
+    const mine = r === "w" ? i => i.cw === n : i => roleOf(i) === r && i.gd.includes(n), peers = r === "w" ? () => true : i => roleOf(i) === r;
+    series = [{ name: n + ", median " + stage, c: "#fa814e", values: med(mine, k) }, { name: (r === "w" ? "All writers" : r === "gd" ? "All graphic designers" : "All video editors") + ", median " + stage, c: "var(--ink2)", values: med(peers, k), dash: true }];
+    note = `${esc(n)} (${ROLE[r].toLowerCase()}) against their own group. Gaps mean no marked pieces in that period.`;
+  }
+  return `<section class="card"><div class="head" style="margin-bottom:6px"><div><h2>Trend, ${S.trendGrain === "week" ? "week by week" : "day by day"}</h2><p class="sub">${note}</p></div>${trendCtl("effPerson", S.effPerson)}</div>${lineChart(B, series, "h")}</section>`;
+}
+
+function compTrend() {
+  const B = trendBuckets();
+  const posted = b => DB.items.filter(i => i.stage === "Posted" && inB(dayKey(i.po), b)), created = b => DB.items.filter(i => i.stage !== "Dropped" && inB(dayKey(i.created), b));
+  const team = (f = () => true) => B.map(b => avg(scoreSet(posted(b).filter(f), created(b).filter(f)).map(x => x.v)));
+  const writerScore = (b, f) => { const a = created(b).filter(f), past = a.filter(i => i.stage !== "Planned"); return avg([pct(past.filter(i => i.ws || i.wd).length, past.length), pct(a.filter(i => i.script === "T").length, a.filter(i => i.script).length)]); };
+  const makerScore = (b, f) => { const a = created(b).filter(f), done = a.filter(i => ["Production Done", "Posted"].includes(i.stage)), pub = a.filter(i => i.stage === "Posted"); return avg([pct(done.filter(i => i.ps).length, done.length), pct(pub.filter(i => i.pd).length, pub.length)]); };
+  const [r, n] = splitPerson(S.compPerson);
+  let series, note;
+  if (!r) {
+    series = [{ name: "Whole team", c: "#fa814e", values: team() }, ...PROPS.map(p => ({ name: p, c: pcol(p), values: team(i => i.prop === p), dash: true }))];
+    note = "Board discipline score in each period: the average of the six habits above. 90% and above is good.";
+  } else {
+    const score = r === "w" ? writerScore : makerScore, mine = r === "w" ? i => i.cw === n : i => roleOf(i) === r && i.gd.includes(n), peers = r === "w" ? i => !!i.cw : i => roleOf(i) === r;
+    series = [{ name: n, c: "#fa814e", values: B.map(b => score(b, mine)) }, { name: r === "w" ? "All writers" : r === "gd" ? "All graphic designers" : "All video editors", c: "var(--ink2)", values: B.map(b => score(b, peers)), dash: true }];
+    note = r === "w" ? `${esc(n)}: share of pieces with Scripting marked and the script in team storage.` : `${esc(n)}: share of pieces with In Production and Production Completed marked.`;
+  }
+  return `<section class="card"><div class="head" style="margin-bottom:6px"><div><h2>Trend, ${S.trendGrain === "week" ? "week by week" : "day by day"}</h2><p class="sub">${note}</p></div>${trendCtl("compPerson", S.compPerson)}</div>${lineChart(B, series, "%", 100)}</section>`;
 }
 
 // post images, loaded after each render
@@ -299,7 +395,7 @@ $("#signout").addEventListener("click", () => window.PravaahData.signOut());
 
 const main = $("#main");
 main.addEventListener("change", e => {
-  const t = e.target, map = { dayPick: "day", wallDay: "wallDay", wallProp: "wallProp", wallPlat: "wallPlat", wallFmt: "wallFmt", repKey: "repKey" };
+  const t = e.target, map = { effPerson: "effPerson", compPerson: "compPerson", dayPick: "day", wallDay: "wallDay", wallProp: "wallProp", wallPlat: "wallPlat", wallFmt: "wallFmt", repKey: "repKey" };
   if (map[t.id]) { S[map[t.id]] = t.value; render(); }
 });
 main.addEventListener("input", e => { if (e.target.id === "wallQ") { S.wallQ = e.target.value; clearTimeout(main._q); main._q = setTimeout(() => { render(); const q = $("#wallQ"); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }, 300); } });
