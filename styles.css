@@ -137,3 +137,10 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .muted{color:var(--ink2);font-size:13px}
 .stg{display:inline-flex;flex-wrap:wrap;gap:4px 14px}
 .stg b{color:var(--ink)}
+
+.thumb.ig{background:#fff}
+.thumb.ig iframe{position:absolute;left:0;top:0;width:400px;height:1100px;border:0;transform-origin:0 0;pointer-events:none}
+.ptitle{padding:10px 12px 0;font-weight:700;font-size:15px;line-height:1.25;color:var(--ink);font-family:"Bricolage Grotesque",sans-serif}
+.thumb.ig{overflow:hidden}
+.thumb .fmt{position:relative;z-index:1;align-self:flex-start}
+.thumb:not(.ig) + .ptitle{display:none}

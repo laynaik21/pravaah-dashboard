@@ -85,15 +85,19 @@ function stackedRows(list) { // list: [{label, parts:{prop:n}}]
 const countBy = (arr, f) => arr.reduce((m, x) => { const k = f(x); if (k) m[k] = (m[k] || 0) + 1; return m; }, {});
 const sortedCounts = o => Object.entries(o).sort((a, b) => b[1] - a[1]);
 
+const urlsOf = t => (t || "").match(/https?:\/\/[^\s,;]+/g) || [];
+const platName = u => /instagram\.com/i.test(u) ? "Instagram" : /facebook\.com|fb\.watch/i.test(u) ? "Facebook" : /(twitter|x)\.com/i.test(u) ? "X" : /youtu/i.test(u) ? "YouTube" : "Link";
+const igCode = u => ((u || "").match(/instagram\.com\/(?:[^/]+\/)?(?:p|reel|reels|tv)\/([A-Za-z0-9_-]+)/) || [])[1];
 function postCard(i) {
-  const fmt = esc(i.fmt), plats = i.platforms.join(" · ") || "Platform unknown";
+  const fmt = esc(i.fmt), plats = i.platforms.join(" · ") || "Platform unknown", ig = urlsOf(i.link).map(igCode).find(Boolean);
   const href = i.url || (window.PRAVAAH.live.site + "/Lists/Content%20Board/DispForm.aspx?ID=" + i.id);
   const cal = i.po && i.created ? (ms(i.po) - ms(i.created)) / 36e5 : null;
   const work = !i.notLive && i.pp > 0 ? hrs(i.pp) + " working" : "";
   const parts = [["Scripting", i.wh], ["Awaiting production", i.qh], ["Production", i.ph], ["Awaiting publishing", i.wa]].filter(x => x[1] > 0).map(([l, v]) => l + " " + hrs(v)).join(" · ");
   const tip = "Planned " + (i.created ? stamp(new Date(ms(i.created))) : "–") + " → Published " + (i.po ? stamp(new Date(ms(i.po))) : "–") + (parts ? " | " + parts : "") + (i.notLive ? " | Stages were updated in bulk, so stage hours are approximate" : "");
   return `<a class="post" data-id="${i.id}" href="${esc(href)}" target="_blank" rel="noopener">
-    <div class="thumb" style="--c:${pcol(i.prop)}">${i.thumb ? `<img src="${esc(i.thumb)}" alt="" loading="lazy">` : ""}<span class="fmt">${fmt}</span><span class="tt">${esc(i.title)}</span></div>
+    <div class="thumb${ig ? " ig" : ""}" style="--c:${pcol(i.prop)}">${ig ? `<iframe src="https://www.instagram.com/p/${ig}/embed/" loading="lazy" scrolling="no" tabindex="-1" title="${esc(i.title)}"></iframe>` : i.thumb ? `<img src="${esc(i.thumb)}" alt="" loading="lazy">` : ""}<span class="fmt">${fmt}</span>${ig ? "" : `<span class="tt">${esc(i.title)}</span>`}</div>
+    <div class="ptitle">${esc(i.title)}</div>
     <div class="meta"><span><b>${esc(i.prop)}</b> · ${i.po ? timeLabel(i.po) : ""} · ${esc(plats)}</span>
     <dl class="who"><dt>Script</dt><dd>${esc(i.cw || "–")}</dd><dt>${makerWord(i)}</dt><dd>${esc(i.gd.join(", ") || "–")}</dd></dl>
     <span class="p2p" data-tip="${esc(tip)}">Plan to publish <b>${elapsed(cal)}</b>${work ? ` · ${work}` : ""}</span>
@@ -265,9 +269,6 @@ function stats(mode, key) {
   return { a, b, posted, planned, onTime: pct(onTime.length, planned.length), p2p: median(posted.filter(i => !i.notLive && i.pp > 0).map(i => i.pp)), link: pct(posted.filter(i => i.url).length, posted.length), comp: avg(scoreSet(posted, created).map(x => x.v)) };
 }
 // ---------- daily report ----------
-const urlsOf = t => (t || "").match(/https?:\/\/[^\s,;]+/g) || [];
-const platName = u => /instagram\.com/i.test(u) ? "Instagram" : /facebook\.com|fb\.watch/i.test(u) ? "Facebook" : /(twitter|x)\.com/i.test(u) ? "X" : /youtu/i.test(u) ? "YouTube" : "Link";
-const igCode = u => ((u || "").match(/instagram\.com\/(?:[^/]+\/)?(?:p|reel|reels|tv)\/([A-Za-z0-9_-]+)/) || [])[1];
 function preview(i) {
   const ig = urlsOf(i.link).map(igCode).find(Boolean);
   const href = i.url || (window.PRAVAAH.live.site + "/Lists/Content%20Board/DispForm.aspx?ID=" + i.id);
@@ -412,12 +413,17 @@ function compTrend() {
 }
 
 // post images, loaded after each render
+function fitEmbeds() {
+  document.querySelectorAll(".thumb.ig iframe").forEach(f => { const w = f.parentElement.clientWidth; if (w) { const k = w / 400; f.style.transform = `scale(${k})`; f.style.top = -60 * k + "px"; } });
+}
+addEventListener("resize", () => { clearTimeout(fitEmbeds._t); fitEmbeds._t = setTimeout(fitEmbeds, 150); });
 async function hydrate() {
+  fitEmbeds();
   const cards = [...document.querySelectorAll(".post[data-id]")];
   if (!cards.length || !window.PravaahData.thumbs) return;
   const byId = new Map(DB.items.map(i => [i.id, i]));
   const cache = await window.PravaahData.thumbs(cards.map(c => byId.get(+c.dataset.id)).filter(Boolean));
-  cards.forEach(c => { const u = cache.get(+c.dataset.id); const t = c.querySelector(".thumb"); if (u && t && !t.querySelector("img")) { const im = new Image(); im.alt = ""; im.loading = "lazy"; im.src = u; t.prepend(im); t.classList.add("has-img"); } });
+  cards.forEach(c => { const u = cache.get(+c.dataset.id); const t = c.querySelector(".thumb"); if (u && t && !t.querySelector("img") && !t.querySelector("iframe")) { const im = new Image(); im.alt = ""; im.loading = "lazy"; im.src = u; t.prepend(im); t.classList.add("has-img"); } });
 }
 
 // ---------- router ----------
