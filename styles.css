@@ -115,3 +115,5 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .lc .xl2{fill:var(--ink2);font-size:12px;text-anchor:middle}
 .legend span.dash::before{height:0;border-top:2px dashed var(--c);background:none;width:14px;border-radius:0;vertical-align:3px}
 @media print{.lc .gl{stroke:#ddd}}
+.legend span.dot::before{height:0;border-top:2px dotted var(--c);background:none;width:14px;border-radius:0;vertical-align:3px}
+.legend b{color:var(--ink)}

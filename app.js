@@ -315,6 +315,9 @@ function lineChart(B, series, unit, fixedMax) { // series: [{name, c, values, da
   for (let v = 0; v <= max + 1e-9; v += stepv) g += `<line x1="${l}" x2="${W - r}" y1="${y(v)}" y2="${y(v)}" class="gl"/><text x="${l - 8}" y="${y(v) + 4}" class="yl">${v}${unit === "%" ? "%" : ""}</text>`;
   const every = Math.ceil(B.length / 8);
   B.forEach((b, n) => { if (n % every === 0 || n === B.length - 1) g += `<text x="${x(n)}" y="${H - 8}" class="xl2">${esc(b.label)}</text>`; });
+  const mean = a => { const v = a.filter(x => x != null); return v.length ? v.reduce((p, q) => p + q, 0) / v.length : null; };
+  series.filter(s => s.avg).forEach(s => { const m = mean(s.values); if (m == null) return; s.mean = m;
+    g += `<line x1="${l}" x2="${W - r}" y1="${y(m)}" y2="${y(m)}" stroke="${s.c}" stroke-width="1.5" stroke-dasharray="2 4" opacity=".85"/><line x1="${l}" x2="${W - r}" y1="${y(m)}" y2="${y(m)}" stroke="transparent" stroke-width="12" data-tip="${esc(s.name + ", average for the period: " + (unit === "%" ? Math.round(m) + "%" : hrs(m)))}"/>`; });
   series.forEach(s => {
     let d = "", pen = false;
     s.values.forEach((v, n) => { if (v == null) { pen = false; return; } d += (pen ? "L" : "M") + x(n).toFixed(1) + " " + y(v).toFixed(1); pen = true; });
@@ -322,7 +325,7 @@ function lineChart(B, series, unit, fixedMax) { // series: [{name, c, values, da
     s.values.forEach((v, n) => { if (v == null) return; const tip = `${s.name}, ${S.trendGrain === "week" ? "week of " : ""}${B[n].label}: ${unit === "%" ? v + "%" : hrs(v)}`;
       g += `<circle cx="${x(n)}" cy="${y(v)}" r="${s.dash ? 3 : 4}" fill="${s.c}" stroke="var(--panel)" stroke-width="2"/><circle cx="${x(n)}" cy="${y(v)}" r="12" fill="transparent" data-tip="${esc(tip)}"/>`; });
   });
-  return `<svg class="lc" viewBox="0 0 ${W} ${H}" role="img" aria-label="Trend chart">${g}</svg><div class="legend">${series.map(s => `<span class="${s.dash ? "dash" : ""}" style="--c:${s.c}">${esc(s.name)}</span>`).join("")}</div>`;
+  return `<svg class="lc" viewBox="0 0 ${W} ${H}" role="img" aria-label="Trend chart">${g}</svg><div class="legend">${series.map(s => `<span class="${s.dash ? "dash" : ""}" style="--c:${s.c}">${esc(s.name)}</span>`).join("")}${series.filter(s => s.mean != null).map(s => `<span class="dot" style="--c:${s.c}">${esc(s.name)} average: <b>${unit === "%" ? Math.round(s.mean) + "%" : hrs(s.mean)}</b></span>`).join("")}</div>`;
 }
 
 function personOptions(cur) {
@@ -340,13 +343,13 @@ function effTrend() {
   const [r, n] = splitPerson(S.effPerson);
   let series, note;
   if (!r) {
-    series = [{ name: "Scripting", c: "var(--p1)", values: med(() => true, "wh") }, { name: "Production", c: "var(--p3)", values: med(() => true, "ph") }, { name: "Awaiting publishing", c: "var(--p2)", values: med(() => true, "wa") }, { name: "Plan to publish", c: "var(--p4)", values: med(() => true, "pp") }];
-    note = "Median working hours of pieces published in each period. Lower is faster.";
+    series = [{ name: "Scripting", c: "var(--p1)", values: med(() => true, "wh"), avg: true }, { name: "Production", c: "var(--p3)", values: med(() => true, "ph"), avg: true }, { name: "Awaiting publishing", c: "var(--p2)", values: med(() => true, "wa"), avg: true }, { name: "Plan to publish", c: "var(--p4)", values: med(() => true, "pp"), avg: true }];
+    note = "Median working hours of pieces published in each period; dotted lines are the average for the whole range. Lower is faster.";
   } else {
     const k = r === "w" ? "wh" : "ph", stage = r === "w" ? "scripting" : "production";
     const mine = r === "w" ? i => i.cw === n : i => roleOf(i) === r && i.gd.includes(n), peers = r === "w" ? () => true : i => roleOf(i) === r;
-    series = [{ name: n + ", median " + stage, c: "#fa814e", values: med(mine, k) }, { name: (r === "w" ? "All writers" : r === "gd" ? "All graphic designers" : "All video editors") + ", median " + stage, c: "var(--ink2)", values: med(peers, k), dash: true }];
-    note = `${esc(n)} (${ROLE[r].toLowerCase()}) against their own group. Gaps mean no marked pieces in that period.`;
+    series = [{ name: n, c: "#fa814e", values: med(mine, k), avg: true }, { name: r === "w" ? "All writers" : r === "gd" ? "All graphic designers" : "All video editors", c: "var(--ink2)", values: med(peers, k), dash: true, avg: true }];
+    note = `${esc(n)} (${ROLE[r].toLowerCase()}), median ${stage} hours, against their own group. Dotted lines are each one's average for the period.`;
   }
   return `<section class="card"><div class="head" style="margin-bottom:6px"><div><h2>Trend, ${S.trendGrain === "week" ? "week by week" : "day by day"}</h2><p class="sub">${note}</p></div>${trendCtl("effPerson", S.effPerson)}</div>${lineChart(B, series, "h")}</section>`;
 }
@@ -360,11 +363,11 @@ function compTrend() {
   const [r, n] = splitPerson(S.compPerson);
   let series, note;
   if (!r) {
-    series = [{ name: "Whole team", c: "#fa814e", values: team() }, ...PROPS.map(p => ({ name: p, c: pcol(p), values: team(i => i.prop === p), dash: true }))];
-    note = "Board discipline score in each period: the average of the six habits above. 90% and above is good.";
+    series = [{ name: "Whole team", c: "#fa814e", values: team(), avg: true }, ...PROPS.map(p => ({ name: p, c: pcol(p), values: team(i => i.prop === p), dash: true }))];
+    note = "Board discipline score in each period (average of the six habits above); the dotted line is the team average for the range. 90% and above is good.";
   } else {
     const score = r === "w" ? writerScore : makerScore, mine = r === "w" ? i => i.cw === n : i => roleOf(i) === r && i.gd.includes(n), peers = r === "w" ? i => !!i.cw : i => roleOf(i) === r;
-    series = [{ name: n, c: "#fa814e", values: B.map(b => score(b, mine)) }, { name: r === "w" ? "All writers" : r === "gd" ? "All graphic designers" : "All video editors", c: "var(--ink2)", values: B.map(b => score(b, peers)), dash: true }];
+    series = [{ name: n, c: "#fa814e", values: B.map(b => score(b, mine)), avg: true }, { name: r === "w" ? "All writers" : r === "gd" ? "All graphic designers" : "All video editors", c: "var(--ink2)", values: B.map(b => score(b, peers)), dash: true, avg: true }];
     note = r === "w" ? `${esc(n)}: share of pieces with Scripting marked and the script in team storage.` : `${esc(n)}: share of pieces with In Production and Production Completed marked.`;
   }
   return `<section class="card"><div class="head" style="margin-bottom:6px"><div><h2>Trend, ${S.trendGrain === "week" ? "week by week" : "day by day"}</h2><p class="sub">${note}</p></div>${trendCtl("compPerson", S.compPerson)}</div>${lineChart(B, series, "%", 100)}</section>`;
