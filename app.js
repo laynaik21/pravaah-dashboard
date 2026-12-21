@@ -296,7 +296,7 @@ function workload(a, b, label) {
       <div class="wl">${list.map(p => { const tip = `${p.n}: ${p.done} completed ${label}, ${hrs(p.h)} working; ${p.open} in progress now${p.late ? `, ${p.late} overdue` : ""}`;
         return `<div class="wlr" data-tip="${esc(tip)}"><span class="wn">${esc(p.n)}</span><span class="wt">${p.done ? `<i class="wd" style="width:${(100 * p.done) / max}%"></i>` : ""}${p.open - p.late ? `<i class="wo" style="width:${(100 * (p.open - p.late)) / max}%"></i>` : ""}${p.late ? `<i class="wlt" style="width:${(100 * p.late) / max}%"></i>` : ""}</span><span class="wv"><b>${p.done}</b> done · ${p.open} open${p.h ? ` · ${hrs(p.h)}` : ""}</span></div>`; }).join("")}</div></section>`;
   };
-  return `<section class="wlsec"><div class="head" style="margin-bottom:10px"><div><h2 style="font-size:24px">Team workload</h2><p class="sub">Completed ${label}, and work assigned to each person that is still open right now. Hours count only pieces whose stages were marked as they happened. Hover a bar for details.</p></div>
+  return `<section class="wlsec"><div class="head" style="margin-bottom:10px"><div><h2 style="font-size:24px">Team workload</h2></div>
     <div class="legend"><span style="--c:var(--p4)">Completed</span><span style="--c:var(--p1)">In progress</span><span style="--c:var(--bad)">In progress, overdue</span></div></div>
     <div class="grid3">${block("w", "Writers", "scripting")}${block("gd", "Graphic designers", "design")}${block("ve", "Video editors", "video")}</div></section>`;
 }
@@ -323,7 +323,7 @@ function vDaily() {
           <dt>Time by stage</dt><dd>${(() => { const st = [["Scripting", i.wh], ["Awaiting production", i.qh], ["Production", i.ph], ["Awaiting publishing", i.wa]].filter(x => x[1] > 0); return st.length ? `<span class="stg">${st.map(([l, v]) => `<span>${l} <b>${hrs(v)}</b></span>`).join("")}</span>` + (i.notLive ? ' <span class="muted">(stages updated in bulk, approximate)</span>' : "") : '<span class="muted">Stages not marked as they happened</span>'; })()}</dd></dl>
         <p class="dlinks">${links.length ? links.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">Open on ${platName(u)} ↗</a>`).join("") : '<span class="miss">Post link missing</span>'}</p></div></article>`; }).join("");
   return `<div class="head"><div><h1>Daily report · ${esc(dayLabel(D))}: ${pub.length} published</h1>
-    <p class="sub">${PROPS.map(p => `${esc(p)} ${pub.filter(i => i.prop === p).length}`).join(" · ")}. In the order each piece went live.</p></div>
+    <p class="sub">${PROPS.map(p => `${esc(p)} ${pub.filter(i => i.prop === p).length}`).join(" · ")}</p></div>
     <div class="ctl">${rangeSeg("repMode", S.repMode, [["day", "Daily"], ["week", "Weekly"], ["month", "Monthly"]])}
     <label>Day<input type="date" id="repDay" value="${D}" max="${today()}"></label>
     <button type="button" class="btn" id="print">Print or save PDF</button></div></div>
