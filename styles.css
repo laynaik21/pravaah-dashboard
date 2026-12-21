@@ -154,3 +154,9 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .wt .wd{background:var(--p4)}.wt .wo{background:var(--p1)}.wt .wlt{background:var(--bad)}
 .wv{color:var(--ink2);font-size:13px;white-space:nowrap}.wv b{color:var(--ink)}
 @media print{.wt{background:#eee}}
+
+body.locked #tabs,body.locked #refresh{display:none}
+.gate{max-width:420px;margin:12vh auto;display:grid;gap:14px;text-align:center}
+.gate h1{font-size:30px}
+.gate input{min-height:52px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:18px;text-align:center;letter-spacing:.1em}
+.gate .btn{justify-self:center}

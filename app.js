@@ -51,13 +51,32 @@ async function load() {
   try {
     DB = await window.PravaahData.load();
     $("#updated").textContent = `Updated ${stamp(DB.updated)} · ${DB.source}` + (DB.user ? ` · ${DB.user}` : "");
-    $("#signout").hidden = !DB.user;
+    $("#signout").hidden = window.PRAVAAH.mode !== "live";
+    document.body.classList.remove("locked");
     render();
   } catch (e) {
+    if (e instanceof window.PravaahData.NeedPass) { gate(e.message); return; }
     $("#updated").textContent = "Could not load: " + e.message;
     $("#main").innerHTML = `<p class="empty">The dashboard could not read the Content Board: ${esc(e.message)}. Press Refresh now to try again.</p>`;
   } finally { btn.disabled = false; btn.textContent = "Refresh now"; }
 }
+
+function gate(msg) {
+  document.body.classList.add("locked");
+  $("#updated").textContent = "";
+  $("#signout").hidden = true;
+  $("#main").innerHTML = `<form class="gate" id="gate" autocomplete="off"><h1>Enter the dashboard passcode</h1>
+    <input type="password" id="passIn" required autofocus aria-label="Passcode">
+    ${msg ? `<p class="miss">${esc(msg)}</p>` : ""}<button class="btn" type="submit">Open dashboard</button></form>`;
+  setTimeout(() => { const p = $("#passIn"); if (p) p.focus(); }, 50);
+}
+document.addEventListener("submit", e => {
+  if (e.target.id !== "gate") return;
+  e.preventDefault();
+  window.PravaahData.setPass($("#passIn").value.trim());
+  document.body.classList.remove("locked");
+  load();
+});
 
 // ---------- small renderers ----------
 const kpi = (n, l, d = "", alert = false) => `<div class="kpi${alert ? " alert" : ""}"><div class="n">${n}</div><div class="l">${l}</div>${d ? `<div class="d">${d}</div>` : ""}</div>`;
