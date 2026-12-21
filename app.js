@@ -291,8 +291,7 @@ function workload(a, b, label) {
     const list = Object.values(people[r]).filter(p => p.done || p.open).sort((x, y) => y.done - x.done || y.open - x.open);
     if (!list.length) return `<section class="card"><h2>${title}</h2><p class="empty">No ${verb} work in this period.</p></section>`;
     const max = Math.max(1, ...list.map(p => p.done + p.open));
-    const totals = list.reduce((t, p) => (t.done += p.done, t.open += p.open, t.late += p.late, t.h += p.h, t), { done: 0, open: 0, late: 0, h: 0 });
-    return `<section class="card"><h2>${title}</h2><p class="sub" style="margin:-4px 0 12px">${totals.done} completed · ${totals.open} in progress${totals.late ? ` (${totals.late} overdue)` : ""} · ${hrs(totals.h)} logged</p>
+    return `<section class="card"><h2>${title}</h2>
       <div class="wl">${list.map(p => { const tip = `${p.n}: ${p.done} completed ${label}, ${hrs(p.h)} working; ${p.open} in progress now${p.late ? `, ${p.late} overdue` : ""}`;
         return `<div class="wlr" data-tip="${esc(tip)}"><span class="wn">${esc(p.n)}</span><span class="wt">${p.done ? `<i class="wd" style="width:${(100 * p.done) / max}%"></i>` : ""}${p.open - p.late ? `<i class="wo" style="width:${(100 * (p.open - p.late)) / max}%"></i>` : ""}${p.late ? `<i class="wlt" style="width:${(100 * p.late) / max}%"></i>` : ""}</span><span class="wv"><b>${p.done}</b> done · ${p.open} open${p.h ? ` · ${hrs(p.h)}` : ""}</span></div>`; }).join("")}</div></section>`;
   };
