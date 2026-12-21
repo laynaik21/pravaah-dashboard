@@ -268,6 +268,39 @@ function stats(mode, key) {
   const created = DB.items.filter(i => i.stage !== "Dropped" && inR(dayKey(i.created)));
   return { a, b, posted, planned, onTime: pct(onTime.length, planned.length), p2p: median(posted.filter(i => !i.notLive && i.pp > 0).map(i => i.pp)), link: pct(posted.filter(i => i.url).length, posted.length), comp: avg(scoreSet(posted, created).map(x => x.v)) };
 }
+
+// ---------- team workload (reports) ----------
+function workload(a, b, label) {
+  const inR = k => k && k >= a && k <= b, D = today();
+  const live = DB.items.filter(i => i.stage !== "Dropped");
+  const people = { w: {}, gd: {}, ve: {} };
+  const get = (r, n) => (people[r][n] ||= { n, done: 0, open: 0, late: 0, h: 0 });
+  live.forEach(i => {
+    // writer: scripting finished in the period
+    const wDone = i.wd || ((i.ps || i.pd || i.po) && i.stage !== "Planned" && i.stage !== "Writing" ? (i.ps || i.pd || i.po) : null);
+    if (i.cw && inR(dayKey(wDone))) { const p = get("w", i.cw); p.done++; if (i.wh > 0 && !i.notLive) p.h += i.wh; }
+    if (i.cw && ["Planned", "Writing"].includes(i.stage)) { const p = get("w", i.cw); p.open++; if (dayKey(i.target) && dayKey(i.target) < D) p.late++; }
+    // designer / video editor: production finished in the period
+    const r = roleOf(i), mDone = i.pd || (i.stage === "Posted" ? i.po : null);
+    i.gd.forEach(n => {
+      if (inR(dayKey(mDone))) { const p = get(r, n); p.done++; if (i.ph > 0 && !i.notLive) p.h += i.ph / i.gd.length; }
+      if (["Writing Done", "In Production"].includes(i.stage)) { const p = get(r, n); p.open++; if (dayKey(i.target) && dayKey(i.target) < D) p.late++; }
+    });
+  });
+  const block = (r, title, verb) => {
+    const list = Object.values(people[r]).filter(p => p.done || p.open).sort((x, y) => y.done - x.done || y.open - x.open);
+    if (!list.length) return `<section class="card"><h2>${title}</h2><p class="empty">No ${verb} work in this period.</p></section>`;
+    const max = Math.max(1, ...list.map(p => p.done + p.open));
+    const totals = list.reduce((t, p) => (t.done += p.done, t.open += p.open, t.late += p.late, t.h += p.h, t), { done: 0, open: 0, late: 0, h: 0 });
+    return `<section class="card"><h2>${title}</h2><p class="sub" style="margin:-4px 0 12px">${totals.done} completed · ${totals.open} in progress${totals.late ? ` (${totals.late} overdue)` : ""} · ${hrs(totals.h)} logged</p>
+      <div class="wl">${list.map(p => { const tip = `${p.n}: ${p.done} completed ${label}, ${hrs(p.h)} working; ${p.open} in progress now${p.late ? `, ${p.late} overdue` : ""}`;
+        return `<div class="wlr" data-tip="${esc(tip)}"><span class="wn">${esc(p.n)}</span><span class="wt">${p.done ? `<i class="wd" style="width:${(100 * p.done) / max}%"></i>` : ""}${p.open - p.late ? `<i class="wo" style="width:${(100 * (p.open - p.late)) / max}%"></i>` : ""}${p.late ? `<i class="wlt" style="width:${(100 * p.late) / max}%"></i>` : ""}</span><span class="wv"><b>${p.done}</b> done · ${p.open} open${p.h ? ` · ${hrs(p.h)}` : ""}</span></div>`; }).join("")}</div></section>`;
+  };
+  return `<section class="wlsec"><div class="head" style="margin-bottom:10px"><div><h2 style="font-size:24px">Team workload</h2><p class="sub">Completed ${label}, and work assigned to each person that is still open right now. Hours count only pieces whose stages were marked as they happened. Hover a bar for details.</p></div>
+    <div class="legend"><span style="--c:var(--p4)">Completed</span><span style="--c:var(--p1)">In progress</span><span style="--c:var(--bad)">In progress, overdue</span></div></div>
+    <div class="grid3">${block("w", "Writers", "scripting")}${block("gd", "Graphic designers", "design")}${block("ve", "Video editors", "video")}</div></section>`;
+}
+
 // ---------- daily report ----------
 function preview(i) {
   const ig = urlsOf(i.link).map(igCode).find(Boolean);
@@ -294,6 +327,8 @@ function vDaily() {
     <div class="ctl">${rangeSeg("repMode", S.repMode, [["day", "Daily"], ["week", "Weekly"], ["month", "Monthly"]])}
     <label>Day<input type="date" id="repDay" value="${D}" max="${today()}"></label>
     <button type="button" class="btn" id="print">Print or save PDF</button></div></div>
+  ${workload(D, D, "on " + shortDay(D))}
+  <h2 style="font-size:24px;margin-top:8px">Published pieces</h2>
   <div class="kpis">${kpi(pub.length, "Published")}
     ${kpi(planned.length ? pct(onTime.length, planned.length) + "%" : "–", "On time", `${onTime.length} of ${planned.length} planned`)}
     ${kpi(pub.length ? pub.filter(i => i.url).length + " of " + pub.length : "–", "With post link", pub.some(i => !i.url) ? "Some links missing" : "")}
@@ -318,6 +353,8 @@ function vReports() {
     <div class="ctl">${rangeSeg("repMode", S.repMode, [["day", "Daily"], ["week", "Weekly"], ["month", "Monthly"]])}
     <label>${S.repMode === "week" ? "Week" : "Month"}<select id="repKey">${list.map(k => `<option value="${k}"${k === S.repKey ? " selected" : ""}>${S.repMode === "week" ? "Week of " + shortDay(k) : new Date(k + "-01T00:00:00Z").toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" })}</option>`).join("")}</select></label>
     <button type="button" class="btn" id="print">Print or save PDF</button></div></div>
+  ${workload(cur.a, cur.b, S.repMode === "week" ? "this week" : "this month")}
+  <h2 style="font-size:24px;margin-top:8px">Published pieces</h2>
   <div class="kpis">${kpi(cur.posted.length, "Published", delta(cur.posted.length, prev.posted.length))}
     ${kpi(cur.onTime == null ? "–" : cur.onTime + "%", "On time", delta(cur.onTime, prev.onTime, "up", " pts"))}
     ${kpi(hrs(cur.p2p), "Typical plan to publish", delta(cur.p2p, prev.p2p, "down", " h"))}

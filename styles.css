@@ -144,3 +144,13 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .thumb.ig{overflow:hidden}
 .thumb .fmt{position:relative;z-index:1;align-self:flex-start}
 .thumb:not(.ig) + .ptitle{display:none}
+
+.wlsec{margin-bottom:12px}
+.wl{display:grid;gap:10px}
+.wlr{display:grid;grid-template-columns:minmax(90px,130px) 1fr auto;gap:10px;align-items:center;font-size:14px}
+.wn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wt{display:flex;gap:2px;height:14px;background:var(--track);border-radius:4px;overflow:hidden}
+.wt i{display:block;height:100%}
+.wt .wd{background:var(--p4)}.wt .wo{background:var(--p1)}.wt .wlt{background:var(--bad)}
+.wv{color:var(--ink2);font-size:13px;white-space:nowrap}.wv b{color:var(--ink)}
+@media print{.wt{background:#eee}}
