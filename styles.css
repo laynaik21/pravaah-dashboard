@@ -160,3 +160,24 @@ body.locked #tabs,body.locked #refresh{display:none}
 .gate h1{font-size:30px}
 .gate input{min-height:52px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:18px;text-align:center;letter-spacing:.1em}
 .gate .btn{justify-self:center}
+
+.pname{all:unset;cursor:pointer;color:var(--ink);border-bottom:1px dashed color-mix(in srgb,var(--ink) 40%,transparent)}
+.pname:hover,.pname:focus-visible{color:#fbb250;border-bottom-color:#fbb250}
+#drawer{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.55);display:flex;justify-content:flex-end}
+#drawer[hidden]{display:none}
+body.dwopen{overflow:hidden}
+.dw{width:min(560px,100%);height:100%;overflow:auto;background:#0b0b0b;border-left:1px solid var(--line);padding:26px 24px 40px;position:relative}
+.dw h2{font-size:30px;margin:0}.dw .sub{margin:4px 0 14px}
+.dwx{position:absolute;right:16px;top:14px;width:40px;height:40px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:24px;cursor:pointer}
+.dws{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:8px}
+.dws span{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:14px;color:var(--ink2)}
+.dws b{color:var(--ink)}.dws .bad b{color:#ff6b6b}
+.dw h3{font-size:17px;margin:22px 0 8px;display:flex;gap:8px;align-items:center}
+.dw h3 span{font-size:13px;color:var(--ink2);font-weight:600}
+.pl{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.pr{display:grid;grid-template-columns:10px 1fr;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.pr .pdot{margin-top:7px}
+.pr a{color:var(--ink);font-weight:600;text-decoration:none}.pr a:hover{color:#fbb250}
+.pr p{margin:3px 0 0;font-size:13px;color:var(--ink2)}
+.pr p a{color:#fbb250;font-weight:600}
+@media print{#drawer{display:none}}

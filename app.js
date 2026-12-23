@@ -222,7 +222,7 @@ function vEfficiency() {
   const worst = seg.slice().sort((a, b) => b[1] - a[1])[0];
   const fmts = sortedCounts(countBy(clean, i => i.fmt));
   const people = (key, val, r) => { const g = {}; clean.filter(i => !r || roleOf(i) === r).forEach(i => (key === "gd" ? i.gd : [i.cw]).filter(Boolean).forEach(n => { if (i[val] > 0) (g[n] ||= []).push(i[val]); })); return Object.entries(g).map(([n, a]) => [n, a.length, median(a)]).sort((a, b) => b[1] - a[1]); };
-  const ptable = (title, col, rows) => `<table style="margin-top:16px"><thead><tr><th>${title}</th><th class="num">Pieces</th><th class="num">${col}</th></tr></thead><tbody>${rows.length ? rows.map(([n, c, v]) => `<tr><td>${esc(n)}</td><td class="num">${c}</td><td class="num">${hrs(v)}</td></tr>`).join("") : '<tr><td colspan="3" class="empty">No marked pieces yet.</td></tr>'}</tbody></table>`;
+  const ptable = (title, col, rows, r) => `<table style="margin-top:16px"><thead><tr><th>${title}</th><th class="num">Pieces</th><th class="num">${col}</th></tr></thead><tbody>${rows.length ? rows.map(([n, c, v]) => `<tr><td>${pbtn(n, r)}</td><td class="num">${c}</td><td class="num">${hrs(v)}</td></tr>`).join("") : '<tr><td colspan="3" class="empty">No marked pieces yet.</td></tr>'}</tbody></table>`;
   const covered = clean.filter(i => i.ph > 0 || i.wh > 0).length;
   return `<div class="head"><div><h1>${worst ? `${esc(worst[0])} is the biggest delay: a typical piece spends ${hrs(worst[1])} there` : "Not enough marked stages yet"}</h1>
     <p class="sub">Median working hours per stage, pieces published ${S.effRange ? "in the last " + S.effRange + " days" : "since the start"}. A typical piece takes ${hrs(m.pp)} from plan to publishing.</p></div>
@@ -232,7 +232,7 @@ function vEfficiency() {
     <p class="note">Based on ${covered} of ${P.length} published pieces where stages were marked as they happened. Bulk-updated pieces are left out.</p></section>
   <div class="grid2"><section class="card"><h2>By format</h2><div class="scroll"><table><thead><tr><th>Format</th><th class="num">Posts</th><th class="num">Scripting</th><th class="num">Production</th><th class="num">Awaiting publishing</th><th class="num">Plan to publish</th></tr></thead><tbody>${
     fmts.map(([f, n]) => { const a = clean.filter(i => i.fmt === f), md = k => hrs(median(a.filter(i => i[k] > 0).map(i => i[k]))); return `<tr><td>${esc(f)}</td><td class="num">${n}</td><td class="num">${md("wh")}</td><td class="num">${md("ph")}</td><td class="num">${md("wa")}</td><td class="num">${md("pp")}</td></tr>`; }).join("")}</tbody></table></div></section>
-  <section class="card"><h2>People</h2><div class="scroll">${ptable("Writer", "Median scripting", people("cw", "wh"))}${ptable("Graphic designer", "Median production", people("gd", "ph", "gd"))}${ptable("Video editor", "Median production", people("gd", "ph", "ve"))}</div>
+  <section class="card"><h2>People</h2><div class="scroll">${ptable("Writer", "Median scripting", people("cw", "wh"), "w")}${ptable("Graphic designer", "Median production", people("gd", "ph", "gd"), "gd")}${ptable("Video editor", "Median production", people("gd", "ph", "ve"), "ve")}</div>
     <p class="note">Designers and video editors are compared only with their own group, because a reel naturally takes longer than an image card. Hours show flow, not effort.</p></section></div>
   ${effTrend()}`;
 }
@@ -265,8 +265,8 @@ function vCompliance() {
   <div class="kpis">${all.map(x => kpi(x.v == null ? "–" : x.v + "%", esc(x.l), status(x.v)[1] + ` · ${x.n} pieces`, x.v != null && x.v < 50)).join("")}</div>
   <section class="card" style="margin-bottom:28px"><h2>By property</h2><div class="scroll"><table><thead><tr><th>Property</th><th>Score</th>${COMP.map(c => `<th>${esc(c[0])}</th>`).join("")}</tr></thead><tbody>${
     byProp.map(({ p, s }) => `<tr><td><i class="pdot" style="--c:${pcol(p)}"></i>${esc(p)}</td><td>${chipPct(avg(s.map(x => x.v)))}</td>${s.map(x => `<td>${chipPct(x.v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></section>
-  <div class="grid2"><section class="card"><h2>Writers</h2><div class="scroll"><table><thead><tr><th>Name</th><th class="num">Pieces</th><th>Scripting marked</th><th>Script in team storage</th></tr></thead><tbody>${writers.map(([n, c, a, b]) => `<tr><td>${esc(n)}</td><td class="num">${c}</td><td>${chipPct(a)}</td><td>${chipPct(b)}</td></tr>`).join("")}</tbody></table></div></section>
-  ${["gd", "ve"].map(r => `<section class="card"><h2>${r === "gd" ? "Graphic designers" : "Video editors"}</h2><div class="scroll"><table><thead><tr><th>Name</th><th class="num">Pieces</th><th>In Production marked</th><th>Production Completed marked</th></tr></thead><tbody>${makers(r).map(([n, c, a, b]) => `<tr><td>${esc(n)}</td><td class="num">${c}</td><td>${chipPct(a)}</td><td>${chipPct(b)}</td></tr>`).join("") || '<tr><td colspan="4" class="empty">No pieces in this period.</td></tr>'}</tbody></table></div></section>`).join("")}</div>
+  <div class="grid2"><section class="card"><h2>Writers</h2><div class="scroll"><table><thead><tr><th>Name</th><th class="num">Pieces</th><th>Scripting marked</th><th>Script in team storage</th></tr></thead><tbody>${writers.map(([n, c, a, b]) => `<tr><td>${pbtn(n, "w")}</td><td class="num">${c}</td><td>${chipPct(a)}</td><td>${chipPct(b)}</td></tr>`).join("")}</tbody></table></div></section>
+  ${["gd", "ve"].map(r => `<section class="card"><h2>${r === "gd" ? "Graphic designers" : "Video editors"}</h2><div class="scroll"><table><thead><tr><th>Name</th><th class="num">Pieces</th><th>In Production marked</th><th>Production Completed marked</th></tr></thead><tbody>${makers(r).map(([n, c, a, b]) => `<tr><td>${pbtn(n, r)}</td><td class="num">${c}</td><td>${chipPct(a)}</td><td>${chipPct(b)}</td></tr>`).join("") || '<tr><td colspan="4" class="empty">No pieces in this period.</td></tr>'}</tbody></table></div></section>`).join("")}</div>
   ${compTrend()}`;
 }
 
@@ -287,6 +287,51 @@ function stats(mode, key) {
   const created = DB.items.filter(i => i.stage !== "Dropped" && inR(dayKey(i.created)));
   return { a, b, posted, planned, onTime: pct(onTime.length, planned.length), p2p: median(posted.filter(i => !i.notLive && i.pp > 0).map(i => i.pp)), link: pct(posted.filter(i => i.url).length, posted.length), comp: avg(scoreSet(posted, created).map(x => x.v)) };
 }
+
+// ---------- person panel ----------
+const pbtn = (n, r, a = "", b = "") => `<button type="button" class="pname" data-p="${esc(n)}" data-r="${r}" data-a="${a}" data-b="${b}">${esc(n)}</button>`;
+const wDoneOf = i => i.wd || (!["Planned", "Writing"].includes(i.stage) ? (i.ps || i.pd || i.po) : null);
+const mDoneOf = i => i.pd || (i.stage === "Posted" ? i.po : null);
+function openPerson(n, r, a, b) {
+  const D = today(); a = a || addDays(D, -29); b = b || D;
+  const mine = DB.items.filter(i => i.stage !== "Dropped" && (r === "w" ? i.cw === n : roleOf(i) === r && i.gd.includes(n)));
+  const active = r === "w" ? ["Planned", "Writing"] : ["Writing Done", "In Production"];
+  const now = mine.filter(i => active.includes(i.stage) && i.stage !== "On Hold");
+  const upcoming = r === "w" ? [] : mine.filter(i => ["Planned", "Writing"].includes(i.stage));
+  const doneOf = r === "w" ? wDoneOf : mDoneOf;
+  const done = mine.filter(i => { const k = dayKey(doneOf(i)); return k && k >= a && k <= b; }).sort((x, y) => ms(doneOf(y)) - ms(doneOf(x)));
+  const hold = mine.filter(i => i.stage === "On Hold");
+  const late = now.filter(i => dayKey(i.target) && dayKey(i.target) < D);
+  const hk = r === "w" ? "wh" : "ph";
+  const row = (i, kind) => {
+    const href = i.url || (window.PRAVAAH.live.site + "/Lists/Content%20Board/DispForm.aspx?ID=" + i.id);
+    const t = dayKey(i.target), overdue = kind !== "done" && t && t < D;
+    const days = overdue ? Math.round((Date.parse(D) - Date.parse(t)) / 864e5) : 0;
+    const when = kind === "done" ? `${r === "w" ? "Scripted" : "Produced"} ${stamp(new Date(ms(doneOf(i))))}` : t ? `Due ${shortDay(t)}` : "No target date";
+    return `<li class="pr"><i class="pdot" style="--c:${pcol(i.prop)}"></i><div><a href="${esc(href)}" target="_blank" rel="noopener">${esc(i.title)}</a>
+      <p>${esc(i.prop)} · ${esc(i.fmt)} · ${esc(i.cid)}</p>
+      <p><span class="chip">${esc(L(i.stage))}</span> ${when}${overdue ? ` <span class="chip s-bad">Overdue ${days} ${days === 1 ? "day" : "days"}</span>` : ""}${kind === "done" && i[hk] > 0 && !i.notLive ? ` · ${hrs(i[hk])} working` : ""}${i.stage === "Posted" && i.url ? ' · <a href="' + esc(i.url) + '" target="_blank" rel="noopener">Open post ↗</a>' : ""}</p></div></li>`;
+  };
+  const sec = (title, list, kind, empty) => `<h3>${title} <span>${list.length}</span></h3>${list.length ? `<ul class="pl">${list.map(i => row(i, kind)).join("")}</ul>` : `<p class="empty">${empty}</p>`}`;
+  const period = a === b ? "on " + shortDay(a) : `${shortDay(a)} to ${shortDay(b)}`;
+  const d = $("#drawer");
+  d.innerHTML = `<div class="dw" role="dialog" aria-label="${esc(n)}"><button type="button" class="dwx" aria-label="Close">×</button>
+    <h2>${esc(n)}</h2><p class="sub">${ROLE[r]}</p>
+    <div class="dws"><span><b>${done.length}</b> completed ${period}</span><span><b>${now.length}</b> in progress</span>${late.length ? `<span class="bad"><b>${late.length}</b> overdue</span>` : ""}</div>
+    ${sec("In progress now", now.sort((x, y) => (dayKey(x.target) || "9") < (dayKey(y.target) || "9") ? -1 : 1), "open", "Nothing in progress right now.")}
+    ${r === "w" ? "" : sec("Coming up (still being scripted)", upcoming, "open", "Nothing waiting on the writers.")}
+    ${sec("Completed " + period, done, "done", "Nothing completed in this period.")}
+    ${hold.length ? sec("On hold", hold, "open", "") : ""}</div>`;
+  d.hidden = false; document.body.classList.add("dwopen");
+  d.querySelector(".dwx").focus();
+}
+function closePerson() { const d = $("#drawer"); d.hidden = true; d.innerHTML = ""; document.body.classList.remove("dwopen"); }
+document.addEventListener("click", e => {
+  const p = e.target.closest(".pname");
+  if (p) { openPerson(p.dataset.p, p.dataset.r, p.dataset.a, p.dataset.b); return; }
+  if (e.target.closest(".dwx") || e.target.id === "drawer") closePerson();
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#drawer").hidden) closePerson(); });
 
 // ---------- team workload (reports) ----------
 function workload(a, b, label) {
@@ -312,7 +357,7 @@ function workload(a, b, label) {
     const max = Math.max(1, ...list.map(p => p.done + p.open));
     return `<section class="card"><h2>${title}</h2>
       <div class="wl">${list.map(p => { const tip = `${p.n}: ${p.done} completed ${label}, ${hrs(p.h)} working; ${p.open} in progress now${p.late ? `, ${p.late} overdue` : ""}`;
-        return `<div class="wlr" data-tip="${esc(tip)}"><span class="wn">${esc(p.n)}</span><span class="wt">${p.done ? `<i class="wd" style="width:${(100 * p.done) / max}%"></i>` : ""}${p.open - p.late ? `<i class="wo" style="width:${(100 * (p.open - p.late)) / max}%"></i>` : ""}${p.late ? `<i class="wlt" style="width:${(100 * p.late) / max}%"></i>` : ""}</span><span class="wv"><b>${p.done}</b> done · ${p.open} open${p.h ? ` · ${hrs(p.h)}` : ""}</span></div>`; }).join("")}</div></section>`;
+        return `<div class="wlr" data-tip="${esc(tip)}"><span class="wn">${pbtn(p.n, r, a, b)}</span><span class="wt">${p.done ? `<i class="wd" style="width:${(100 * p.done) / max}%"></i>` : ""}${p.open - p.late ? `<i class="wo" style="width:${(100 * (p.open - p.late)) / max}%"></i>` : ""}${p.late ? `<i class="wlt" style="width:${(100 * p.late) / max}%"></i>` : ""}</span><span class="wv"><b>${p.done}</b> done · ${p.open} open${p.h ? ` · ${hrs(p.h)}` : ""}</span></div>`; }).join("")}</div></section>`;
   };
   return `<section class="wlsec"><div class="head" style="margin-bottom:10px"><div><h2 style="font-size:24px">Team workload</h2></div>
     <div class="legend"><span style="--c:var(--p4)">Completed</span><span style="--c:var(--p1)">In progress</span><span style="--c:var(--bad)">In progress, overdue</span></div></div>
