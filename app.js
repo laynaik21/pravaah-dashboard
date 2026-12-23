@@ -319,9 +319,9 @@ function openPerson(n, r, a, b) {
   d.innerHTML = `<div class="dw" role="dialog" aria-label="${esc(n)}"><button type="button" class="dwx" aria-label="Close">×</button>
     <h2>${esc(n)}</h2><p class="sub">${ROLE[r]}</p>
     <div class="dws"><span><b>${done.length}</b> completed ${period}</span><span><b>${now.length}</b> in progress</span>${late.length ? `<span class="bad"><b>${late.length}</b> overdue</span>` : ""}</div>
+    ${sec("Completed " + period, done, "done", "Nothing completed in this period.")}
     ${sec("In progress now", now.sort((x, y) => (dayKey(x.target) || "9") < (dayKey(y.target) || "9") ? -1 : 1), "open", "Nothing in progress right now.")}
     ${r === "w" ? "" : sec("Coming up (still being scripted)", upcoming, "open", "Nothing waiting on the writers.")}
-    ${sec("Completed " + period, done, "done", "Nothing completed in this period.")}
     ${hold.length ? sec("On hold", hold, "open", "") : ""}</div>`;
   d.hidden = false; document.body.classList.add("dwopen");
   d.querySelector(".dwx").focus();
