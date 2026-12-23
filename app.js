@@ -308,7 +308,8 @@ function openPerson(n, r, a, b) {
     const t = dayKey(i.target), overdue = kind !== "done" && t && t < D;
     const days = overdue ? Math.round((Date.parse(D) - Date.parse(t)) / 864e5) : 0;
     const when = kind === "done" ? `${r === "w" ? "Scripted" : "Produced"} ${stamp(new Date(ms(doneOf(i))))}` : t ? `Due ${shortDay(t)}` : "No target date";
-    return `<li class="pr"><i class="pdot" style="--c:${pcol(i.prop)}"></i><div><a href="${esc(href)}" target="_blank" rel="noopener">${esc(i.title)}</a>
+    const hasPv = i.stage === "Posted" && urlsOf(i.link).some(igCode);
+    return `<li class="pr${hasPv ? " wpv" : ""}">${hasPv ? preview(i, true) : `<i class="pdot" style="--c:${pcol(i.prop)}"></i>`}<div><a href="${esc(href)}" target="_blank" rel="noopener">${esc(i.title)}</a>
       <p>${esc(i.prop)} · ${esc(i.fmt)} · ${esc(i.cid)}</p>
       <p><span class="chip">${esc(L(i.stage))}</span> ${when}${overdue ? ` <span class="chip s-bad">Overdue ${days} ${days === 1 ? "day" : "days"}</span>` : ""}${kind === "done" && i[hk] > 0 && !i.notLive ? ` · ${hrs(i[hk])} working` : ""}${i.stage === "Posted" && i.url ? ' · <a href="' + esc(i.url) + '" target="_blank" rel="noopener">Open post ↗</a>' : ""}</p></div></li>`;
   };
@@ -365,12 +366,12 @@ function workload(a, b, label) {
 }
 
 // ---------- daily report ----------
-function preview(i) {
+function preview(i, small) {
   const ig = urlsOf(i.link).map(igCode).find(Boolean);
   const href = i.url || (window.PRAVAAH.live.site + "/Lists/Content%20Board/DispForm.aspx?ID=" + i.id);
   const inner = ig ? `<iframe src="https://www.instagram.com/p/${ig}/embed/" loading="lazy" scrolling="no" title="${esc(i.title)}" tabindex="-1"></iframe>`
     : `<span class="tt">${esc(i.title)}</span>`;
-  return `<a class="pv${ig ? " ig" : ""}" data-id="${i.id}" href="${esc(href)}" target="_blank" rel="noopener" style="--c:${pcol(i.prop)}">${inner}<span class="fmt">${esc(i.fmt)}</span></a>`;
+  return `<a class="pv${ig ? " ig" : ""}${small ? " sm" : ""}" data-id="${i.id}" href="${esc(href)}" target="_blank" rel="noopener" style="--c:${pcol(i.prop)}">${inner}<span class="fmt">${esc(i.fmt)}</span></a>`;
 }
 function vDaily() {
   const D = S.repDay || today();
